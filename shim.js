@@ -10,6 +10,36 @@
   var D = window.plannerDesktop || null;
   try { document.documentElement.setAttribute('data-theme', 'dark') } catch (_) { } // 늘 다크 모드
   var APPV = (String(navigator.userAgent).match(/\/(0\.\d+\.\d+)(?=\s|$)/) || [])[1] || ''; // 프로그램 버전(Electron이 화면 정보에 붙여 줌)
+  // 예전 프로그램(0.2.3 전)에서도 설치 없이 AI 정리를 쓰도록: 화면 쪽에서 구글 Gemini를 바로 부름(열쇠는 이 PC 안에만 저장)
+  var OLDAPP = !APPV || APPV < '0.2.3';
+  var LK = 'pd-ai-key';
+  function localKey() { try { return localStorage.getItem(LK) || '' } catch (_) { return '' } }
+  function pickJson(t) {
+    t = String(t || '').replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '');
+    try { return JSON.parse(t) } catch (_) { }
+    var a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)) } catch (_) { } }
+    return null;
+  }
+  function geminiWeb(key, prompt, wantJson) {
+    var url = (location.hostname === '127.0.0.1' && window.__PD_GEM_URL) || 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+    var gc = { maxOutputTokens: 8192, thinkingConfig: { thinkingBudget: 0 } }; if (wantJson) gc.responseMimeType = 'application/json';
+    return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: String(prompt) }] }], generationConfig: gc }) })
+      .then(function (r) {
+        return r.json().catch(function () { return {} }).then(function (j) {
+          if (!r.ok) {
+            var why = ((j.error && j.error.details) || []).map(function (d) { return d.reason }).filter(Boolean).join(',');
+            if (r.status === 429) throw new Error('무료 사용량을 잠깐 넘었어요. 1분쯤 뒤에 다시 눌러 주세요');
+            if (r.status === 400 || r.status === 401 || r.status === 403) throw new Error('구글이 열쇠를 받지 않았어요(' + (why || r.status) + '). AI Studio에서 열쇠를 다시 복사해 연결 설정에 붙여넣어 주세요');
+            throw new Error('Gemini 오류 ' + r.status + ': ' + ((j.error && j.error.message) || ''));
+          }
+          var c = (j.candidates || [])[0] || {};
+          var text = ((c.content && c.content.parts) || []).map(function (x) { return x.text || '' }).join('');
+          if (!wantJson) return text;
+          var o = pickJson(text); if (!o) throw new Error('Gemini 답을 읽지 못했어요'); return o;
+        });
+      });
+  }
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms) }) };
   var cleanErr = function (e) { return new Error(String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')) };
 
@@ -92,7 +122,7 @@
           p.gClientId = v('pd-gid');
           if (v('pd-gs')) p.gSecret = v('pd-gs');
           if (v('pd-nt')) p.notionToken = v('pd-nt');
-          if (v('pd-ak')) p.aiKey = v('pd-ak');
+          if (v('pd-ak')) { p.aiKey = v('pd-ak'); if (OLDAPP && !/^sk-ant-/.test(p.aiKey)) { try { localStorage.setItem(LK, p.aiKey) } catch (_) { } } }
           return p;
         };
         var save = function () {
@@ -168,11 +198,19 @@
       if (name === 'downloads') {
         return { save: function (o) { return D ? D.saveFile(o.filename, o.data) : Promise.resolve(browserDownload(o.filename, o.data)) } };
       }
-      if (name === 'sample') { // 회고 'Claude 정리' — Claude API 열쇠가 있을 때만
+      if (name === 'sample') { // 회고 'Claude 정리' — AI 열쇠가 있을 때만
         if (!D || !D.sample) return null;
         var c = await getCfg(true);
-        if (!c.hasAiKey) return null;
-        var call = function (p, j) { return D.sample(String(p), j).catch(function (e) { var m = cleanErr(e).message; if (/^Claude 오류 401/.test(m) && APPV && APPV < '0.2.3') m = '프로그램이 예전 버전(' + APPV + ')이라 구글 열쇠를 못 써요. 0.2.3을 설치해 주세요'; throw new Error(m) }) };
+        var lk = OLDAPP ? localKey() : '';
+        if (!c.hasAiKey && !lk) return null;
+        var call = function (p, j) {
+          if (lk) return geminiWeb(lk, p, j);
+          return D.sample(String(p), j).catch(function (e) {
+            var m = cleanErr(e).message;
+            if (OLDAPP && /^Claude 오류 401/.test(m)) m = '이 프로그램 버전에선 AI 열쇠를 한 번 더 넣어야 해요. 연결 설정의 AI 정리 열쇠 칸에 붙여넣고 저장해 주세요';
+            throw new Error(m);
+          });
+        };
         return { json: function (p) { return call(p, true) }, text: function (p) { return call(p, false) }, complete: function (p) { return call(p, false) } };
       }
       return null; // desktop(Claude 설치 기능)은 이 프로그램엔 필요 없음
