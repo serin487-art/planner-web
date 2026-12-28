@@ -1556,7 +1556,7 @@ ${ctx}`;
   catch(e){AIB[kind+key]=e&&e.code==="not_granted"?"Claude 사용이 허용되지 않았어요.":e&&e.code==="rate_limited"?"잠시 뒤에 다시 눌러 주세요.":"정리하지 못했어요: "+esc(String(e&&(e.message||e.code)||e))}
   bgRender()}
 function aiBox(kind,key){const o=((S.ai||{})[kind]||{})[key];const msg=AIB[kind+key];
-  return`<div class="aibox"><div class="aih"><b>Claude 정리</b>${o&&o.지표?`<small>완료 ${esc(o.지표.완료??"")} · 못한 일 ${esc(o.지표.못한일??"")}</small>`:""}<button class="pill" data-ai="${kind}|${key}">${o?"다시 정리":"정리하기"}</button></div>${msg?`<p class="small">${msg}</p>`:""}${o&&o.요약?`<div class="ais">${esc(o.요약).replace(/\n/g,"<br>")}</div>`:""}</div>`}
+  return`<div class="aibox"><div class="aih"><b>AI 정리</b>${o&&o.지표?`<small>완료 ${esc(o.지표.완료??"")} · 못한 일 ${esc(o.지표.못한일??"")}</small>`:""}<button class="pill" data-ai="${kind}|${key}">${o?"다시 정리":"정리하기"}</button></div>${msg?`<p class="small">${msg}</p>`:""}${o&&o.요약?`<div class="ais">${esc(o.요약).replace(/\n/g,"<br>")}</div>`:""}</div>`}
 function logView(D){const L=dayLog(D);const sec=(h,arr,f)=>arr.length?`<h3 class="rh">${h} · ${arr.length}</h3>${arr.map(f).join("")}`:"";
   const body=sec("일정",L.ev,e=>rLine("",esc(e.t),e.tm))+sec("완료",L.done,d=>rLine(`<span class="dot" style="background:${d.cat?COL[d.cat]:"var(--mute)"}"></span>`,esc(d.t),esc([d.sec,d.tm].filter(Boolean).join(" · "))))+sec("TickTick에서 완료",L.tt,d=>rLine("",esc(d.t),esc(d.p)))+sec("못 한 일",L.miss,d=>rLine("",esc(d.t)));
   return body||'<p class="small">이 날 기록된 실행 내역이 없어요.</p>'}
