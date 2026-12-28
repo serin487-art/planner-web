@@ -21,24 +21,39 @@
     if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)) } catch (_) { } }
     return null;
   }
+  // 구글이 모델을 자주 바꿔서(2.5-flash는 새 사용자에게 막힘) 순서대로 시도하고, 되는 모델은 기억해 둠
+  var GEM_MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash'];
   function geminiWeb(key, prompt, wantJson) {
-    var url = (location.hostname === '127.0.0.1' && window.__PD_GEM_URL) || 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
-    var gc = { maxOutputTokens: 8192, thinkingConfig: { thinkingBudget: 0 } }; if (wantJson) gc.responseMimeType = 'application/json';
-    return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: String(prompt) }] }], generationConfig: gc }) })
-      .then(function (r) {
-        return r.json().catch(function () { return {} }).then(function (j) {
-          if (!r.ok) {
-            var why = ((j.error && j.error.details) || []).map(function (d) { return d.reason }).filter(Boolean).join(',');
-            if (r.status === 429) throw new Error('무료 사용량을 잠깐 넘었어요. 1분쯤 뒤에 다시 눌러 주세요');
-            if (r.status === 400 || r.status === 401 || r.status === 403) throw new Error('구글이 열쇠를 받지 않았어요(' + (why || r.status) + '). AI Studio에서 열쇠를 다시 복사해 연결 설정에 붙여넣어 주세요');
-            throw new Error('Gemini 오류 ' + r.status + ': ' + ((j.error && j.error.message) || ''));
-          }
-          var c = (j.candidates || [])[0] || {};
-          var text = ((c.content && c.content.parts) || []).map(function (x) { return x.text || '' }).join('');
-          if (!wantJson) return text;
-          var o = pickJson(text); if (!o) throw new Error('Gemini 답을 읽지 못했어요'); return o;
+    var saved = ''; try { saved = localStorage.getItem('pd-ai-model') || '' } catch (_) { }
+    var list = saved ? [saved].concat(GEM_MODELS.filter(function (m) { return m !== saved })) : GEM_MODELS.slice();
+    var lastErr = null;
+    function attempt(i, plain) {
+      if (i >= list.length) return Promise.reject(lastErr || new Error('쓸 수 있는 Gemini 모델을 찾지 못했어요'));
+      var m = list[i];
+      var url = (location.hostname === '127.0.0.1' && window.__PD_GEM_URL) || ('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent');
+      var gc = { maxOutputTokens: 8192 };
+      if (!plain) { if (wantJson) gc.responseMimeType = 'application/json'; if (/^gemini-2\.5/.test(m)) gc.thinkingConfig = { thinkingBudget: 0 } }
+      return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: String(prompt) }] }], generationConfig: gc }) })
+        .then(function (r) {
+          return r.json().catch(function () { return {} }).then(function (j) {
+            var msg = (j.error && j.error.message) || '';
+            if (!r.ok) {
+              var why = ((j.error && j.error.details) || []).map(function (d) { return d.reason }).filter(Boolean).join(',');
+              if (r.status === 404 || /no longer available|not found|is not supported/i.test(msg)) { lastErr = new Error('Gemini 모델 오류: ' + msg); return attempt(i + 1, false) }
+              if (r.status === 400 && !plain && !/API_KEY|API key/i.test(msg + why)) { lastErr = new Error('Gemini 오류 400: ' + msg); return attempt(i, true) }
+              if (r.status === 429) throw new Error('무료 사용량을 잠깐 넘었어요. 1분쯤 뒤에 다시 눌러 주세요');
+              if (r.status === 400 || r.status === 401 || r.status === 403) throw new Error('구글이 열쇠를 받지 않았어요(' + (why || r.status) + '). AI Studio에서 열쇠를 다시 복사해 연결 설정에 붙여넣어 주세요');
+              throw new Error('Gemini 오류 ' + r.status + ': ' + msg);
+            }
+            try { localStorage.setItem('pd-ai-model', m) } catch (_) { }
+            var c = (j.candidates || [])[0] || {};
+            var text = ((c.content && c.content.parts) || []).filter(function (x) { return !x.thought }).map(function (x) { return x.text || '' }).join('');
+            if (!wantJson) return text;
+            var o = pickJson(text); if (!o) throw new Error('Gemini 답을 읽지 못했어요'); return o;
+          });
         });
-      });
+    }
+    return attempt(0, false);
   }
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms) }) };
   var cleanErr = function (e) { return new Error(String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')) };
