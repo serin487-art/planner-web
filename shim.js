@@ -1,0 +1,172 @@
+// 플래너를 Claude 밖에서 돌리기 위한 연결부.
+// 플래너 코드는 claude.use("db"|"mcp"|"downloads"|...)만 부르므로, 같은 모양의 window.claude를 여기서 만들어 줌.
+//  - db: Firebase Firestore (users/{로그인한 사람}/planner, users/{...}/pomo)
+//  - mcp: TickTick은 프로그램 본체(main.js)가 공식 서버로 대신 호출
+//  - downloads: 저장 위치를 고르는 창
+//  - documentPictureInPicture: 프로그램 안에서는 '항상 위' 작은 창으로 대신 열림 (포모 미니 모드)
+(function () {
+  'use strict';
+  var D = window.plannerDesktop || null;
+  try { document.documentElement.setAttribute('data-theme', 'dark') } catch (_) { } // 늘 다크 모드
+  var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms) }) };
+  var cleanErr = function (e) { return new Error(String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')) };
+
+  // ---------- 설정 ----------
+  var cfgP = null;
+  function getCfg(refresh) {
+    if (!cfgP || refresh) cfgP = D ? D.getConfig() : Promise.resolve({ firebase: lsJSON('pd-firebase-config'), hasTickToken: false });
+    return cfgP;
+  }
+  function lsJSON(k) { try { return JSON.parse(localStorage.getItem(k) || 'null') } catch (_) { return null } }
+
+  // ---------- 작은 창(로그인·설정) ----------
+  var CSS = '.pd-ov{position:fixed;inset:0;z-index:2147483000;background:#0009;display:flex;align-items:center;justify-content:center;font:14px/1.5 "Noto Sans KR",system-ui,sans-serif;color:#ececec}' +
+    '.pd-bx{background:#1e1e1e;border:1px solid #2f2f2f;border-radius:14px;padding:20px 22px;width:min(440px,92vw);box-shadow:0 16px 40px #000a;display:grid;gap:10px}' +
+    '.pd-bx h3{margin:0 0 4px;font-size:16px;font-weight:600}.pd-bx p{margin:0;color:#9a9a9a;font-size:12.5px}' +
+    '.pd-bx label{display:grid;gap:4px;font-size:12.5px;color:#b5b5b5}.pd-bx input,.pd-bx textarea{background:#141414;border:1px solid #333;border-radius:8px;color:#ececec;padding:8px 10px;font:inherit;font-size:13px}' +
+    '.pd-bx textarea{min-height:96px;font-family:ui-monospace,Consolas,monospace;font-size:12px}.pd-row{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap}' +
+    '.pd-bx button{background:#2a2a2a;border:1px solid #3a3a3a;color:#ececec;border-radius:8px;padding:7px 14px;font:inherit;font-size:13px;cursor:pointer}.pd-bx button.pri{background:#5a5a5a;border-color:#5a5a5a}' +
+    '.pd-msg{font-size:12.5px;color:#c9a14a;min-height:1em;margin-right:auto}';
+  function box(html) {
+    if (!document.getElementById('pd-css')) { var s = document.createElement('style'); s.id = 'pd-css'; s.textContent = CSS; (document.head || document.documentElement).appendChild(s) }
+    var ov = document.createElement('div'); ov.className = 'pd-ov'; ov.innerHTML = '<div class="pd-bx">' + html + '</div>';
+    (document.body || document.documentElement).appendChild(ov); return ov;
+  }
+  function whenBody() { return document.body ? Promise.resolve() : new Promise(function (r) { document.addEventListener('DOMContentLoaded', function () { r() }, { once: true }) }) }
+
+  function loginBox() {
+    return whenBody().then(function () {
+      return new Promise(function (resolve) {
+        var ov = box('<h3>플래너 로그인</h3><p>Firebase에 만들어 둔 계정으로 로그인해요. 한 번 하면 이 PC에선 계속 로그인돼 있어요.</p>' +
+          '<label>이메일<input id="pd-em" type="email" autocomplete="username"></label>' +
+          '<label>비밀번호<input id="pd-pw" type="password" autocomplete="current-password"></label>' +
+          '<div class="pd-row"><span class="pd-msg" id="pd-lm"></span><button id="pd-skip">이 PC에만 저장</button><button class="pri" id="pd-go">로그인</button></div>');
+        var q = function (id) { return ov.querySelector('#' + id) };
+        q('pd-skip').onclick = function () { ov.remove(); resolve(null) };
+        var go = function () {
+          q('pd-lm').textContent = '로그인 중…';
+          firebase.auth().signInWithEmailAndPassword(q('pd-em').value.trim(), q('pd-pw').value)
+            .then(function (c) { ov.remove(); resolve(c.user) })
+            .catch(function (e) {
+              var c = e && e.code || '';
+              q('pd-lm').textContent = /invalid-credential|wrong-password|user-not-found|invalid-email/.test(c) ? '이메일이나 비밀번호가 맞지 않아요'
+                : /too-many-requests/.test(c) ? '여러 번 틀려서 잠시 막혔어요. 조금 뒤에 다시 해 주세요'
+                : /network/.test(c) ? '인터넷 연결을 확인해 주세요' : '로그인하지 못했어요 (' + c + ')';
+            });
+        };
+        q('pd-go').onclick = go; q('pd-pw').onkeydown = function (e) { if (e.key === 'Enter') go() };
+        setTimeout(function () { q('pd-em').focus() }, 0);
+      });
+    });
+  }
+
+  function parseFirebase(txt) {
+    var o = {}, re = /(apiKey|authDomain|projectId|storageBucket|messagingSenderId|appId)\s*["']?\s*:\s*["']([^"']+)["']/g, m;
+    while ((m = re.exec(String(txt || '')))) o[m[1]] = m[2];
+    return o.apiKey && o.projectId && o.appId ? o : null;
+  }
+  function settingsBox() {
+    if (!D) return;
+    return getCfg(true).then(function (c) {
+      return whenBody().then(function () {
+        var ov = box('<h3>연결 설정</h3>' +
+          '<label>Firebase 설정 (Firebase 화면에서 복사한 firebaseConfig 덩어리를 그대로 붙여넣기)<textarea id="pd-fb" placeholder="const firebaseConfig = { apiKey: ... }">' + (c.firebase ? JSON.stringify(c.firebase, null, 1).replace(/</g, '&lt;') : '') + '</textarea></label>' +
+          '<label>TickTick API 토큰<input id="pd-tk" type="password" placeholder="' + (c.hasTickToken ? '저장돼 있어요 (바꿀 때만 입력)' : 'TickTick 웹 설정에서 만든 토큰') + '"></label>' +
+          '<div class="pd-row"><span class="pd-msg" id="pd-sm"></span><button id="pd-tt">TickTick 연결 시험</button><button id="pd-x">닫기</button><button class="pri" id="pd-sv">저장</button></div>');
+        var q = function (id) { return ov.querySelector('#' + id) }, msg = function (t) { q('pd-sm').textContent = t };
+        q('pd-x').onclick = function () { ov.remove(); D.setConfig({ setupSeen: true }) };
+        q('pd-sv').onclick = function () {
+          var p = { setupSeen: true }, fbt = q('pd-fb').value.trim();
+          if (fbt) { var fb = parseFirebase(fbt); if (!fb) return msg('Firebase 설정을 읽지 못했어요. 덩어리 전체를 붙여넣어 주세요'); p.firebase = fb }
+          else p.firebase = null;
+          if (q('pd-tk').value.trim()) p.tickToken = q('pd-tk').value.trim();
+          D.setConfig(p).then(function () { msg('저장했어요. 새로고침하면 적용돼요'); q('pd-tk').value = '' }).catch(function (e) { msg(cleanErr(e).message) });
+        };
+        q('pd-tt').onclick = function () {
+          msg('TickTick에 연결해 보는 중…');
+          D.mcpCall('TickTick', 'list_projects', {}).then(function (r) {
+            var t = r && r.content ? r.content.map(function (x) { return x.text || '' }).join('') : '';
+            var n = null; try { var j = JSON.parse(t); n = Array.isArray(j) ? j.length : (j && Array.isArray(j.result) ? j.result.length : null) } catch (_) { }
+            msg(r && r.isError ? '연결은 됐지만 오류: ' + t.slice(0, 120) : '연결됐어요' + (n !== null ? ' · 목록 ' + n + '개' : ''));
+          }).catch(function (e) { msg(cleanErr(e).message.slice(0, 160)) });
+        };
+      });
+    });
+  }
+  if (D) {
+    D.onOpenSettings(settingsBox);
+    getCfg().then(function (c) { if (!c.firebase && !c.setupSeen) settingsBox() });
+  }
+
+  // ---------- Firebase ----------
+  var rootP = null;
+  function fbRoot() {
+    if (rootP) return rootP;
+    rootP = (async function () {
+      var c = await getCfg();
+      if (!c || !c.firebase || !window.firebase) return null;
+      if (!firebase.apps.length) firebase.initializeApp(c.firebase);
+      var fs = firebase.firestore();
+      if (c.emu) { firebase.auth().useEmulator('http://127.0.0.1:9099'); fs.useEmulator('127.0.0.1', 8085) } // 자동 시험 때만
+      try { await fs.enablePersistence({ synchronizeTabs: true }) } catch (_) { }
+      var user = await new Promise(function (r) { var off = firebase.auth().onAuthStateChanged(function (u) { off(); r(u) }) });
+      if (!user) user = await loginBox();
+      if (!user) return null;
+      return fs.collection('users').doc(user.uid);
+    })().catch(function (e) { console.error('[플래너] Firebase 연결 실패', e); return null });
+    return rootP;
+  }
+
+  // ---------- window.claude ----------
+  function browserDownload(filename, data) {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = filename; a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href) }, 5000);
+  }
+  var claude = {
+    use: async function (name) {
+      if (name === 'db') {
+        var root = await fbRoot();
+        return root ? { collection: function (n) { return root.collection(String(n)) } } : null;
+      }
+      if (name === 'mcp') {
+        if (!D) return null;
+        return { callTool: function (sv, tool, input) { return D.mcpCall(sv, tool, input).catch(function (e) { throw cleanErr(e) }) } };
+      }
+      if (name === 'downloads') {
+        return { save: function (o) { return D ? D.saveFile(o.filename, o.data) : Promise.resolve(browserDownload(o.filename, o.data)) } };
+      }
+      return null; // sample(AI 정리), desktop(Claude 설치 기능) 등은 이 프로그램에 없음
+    }
+  };
+  try { Object.defineProperty(window, 'claude', { value: claude, configurable: false, writable: false }) } catch (_) { window.claude = claude }
+
+  // ---------- 포모 미니창 ----------
+  // 플래너는 '화면 속 문서 창(documentPictureInPicture)'으로 미니창을 열게 돼 있음.
+  // 프로그램 안에서는 같은 요청을 작은 창(window.open)으로 대신 열고, main.js가 그 창을 테두리 없이 항상 위로 띄움.
+  // (Electron에도 같은 이름의 기능이 있지만 'no window' 오류로 열리지 않아서 무조건 바꿔 끼움 — 2026-12-28 시험)
+  if (D) {
+    var api = {
+      window: null,
+      requestWindow: async function (o) {
+        o = o || {};
+        if (api.window && !api.window.closed) { api.window.focus(); return api.window }
+        var w = window.open('about:blank', 'planner-pomo-mini', 'popup=yes,width=' + (o.width || 260) + ',height=' + (o.height || 96));
+        if (!w) throw new Error('미니창을 열지 못했어요');
+        for (var i = 0; i < 50 && !(w.document && w.document.body && w.document.head); i++) await sleep(20);
+        var d = w.document; d.title = '포커스';
+        var st = d.createElement('style');
+        st.textContent = 'html,body{-webkit-app-region:drag;app-region:drag;user-select:none;-webkit-user-select:none}button,input,select,[data-fa],[data-fp],[data-fm]{-webkit-app-region:no-drag;app-region:no-drag}';
+        d.head.appendChild(st);
+        document.querySelectorAll('link[rel="stylesheet"][href*="fonts.googleapis"]').forEach(function (l) { var n = d.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; d.head.appendChild(n) });
+        var hides = [], add = w.addEventListener.bind(w);
+        try { w.addEventListener = function (t, f, opt) { if (t === 'pagehide') hides.push(f); return add(t, f, opt) } } catch (_) { }
+        var iv = setInterval(function () {
+          if (!w.closed) return; clearInterval(iv); if (api.window === w) api.window = null;
+          hides.splice(0).forEach(function (f) { try { f({ type: 'pagehide' }) } catch (_) { } });
+        }, 400);
+        api.window = w; return w;
+      }
+    };
+    try { Object.defineProperty(window, 'documentPictureInPicture', { value: api, configurable: true, writable: true }) } catch (_) { window.documentPictureInPicture = api }
+  }
+})();
