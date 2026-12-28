@@ -1,7 +1,8 @@
 // 플래너를 Claude 밖에서 돌리기 위한 연결부.
 // 플래너 코드는 claude.use("db"|"mcp"|"downloads"|...)만 부르므로, 같은 모양의 window.claude를 여기서 만들어 줌.
 //  - db: Firebase Firestore (users/{로그인한 사람}/planner, users/{...}/pomo)
-//  - mcp: TickTick은 프로그램 본체(main.js)가 공식 서버로 대신 호출
+//  - mcp: TickTick·구글 캘린더·노션은 프로그램 본체(main.js)가 대신 호출
+//  - sample: 회고 'Claude 정리'는 Claude API 열쇠가 있을 때만
 //  - downloads: 저장 위치를 고르는 창
 //  - documentPictureInPicture: 프로그램 안에서는 '항상 위' 작은 창으로 대신 열림 (포모 미니 모드)
 (function () {
@@ -69,26 +70,57 @@
     if (!D) return;
     return getCfg(true).then(function (c) {
       return whenBody().then(function () {
+        var pw = function (id, has, ph) { return '<input id="' + id + '" type="password" autocomplete="off" placeholder="' + (has ? '저장돼 있어요 (바꿀 때만 입력)' : ph) + '">' };
         var ov = box('<h3>연결 설정</h3>' +
-          '<label>Firebase 설정 (Firebase 화면에서 복사한 firebaseConfig 덩어리를 그대로 붙여넣기)<textarea id="pd-fb" placeholder="const firebaseConfig = { apiKey: ... }">' + (c.firebase ? JSON.stringify(c.firebase, null, 1).replace(/</g, '&lt;') : '') + '</textarea></label>' +
-          '<label>TickTick API 토큰<input id="pd-tk" type="password" placeholder="' + (c.hasTickToken ? '저장돼 있어요 (바꿀 때만 입력)' : 'TickTick 웹 설정에서 만든 토큰') + '"></label>' +
-          '<div class="pd-row"><span class="pd-msg" id="pd-sm"></span><button id="pd-tt">TickTick 연결 시험</button><button id="pd-x">닫기</button><button class="pri" id="pd-sv">저장</button></div>');
-        var q = function (id) { return ov.querySelector('#' + id) }, msg = function (t) { q('pd-sm').textContent = t };
-        q('pd-x').onclick = function () { ov.remove(); D.setConfig({ setupSeen: true }) };
-        q('pd-sv').onclick = function () {
+          '<label>TickTick API 토큰' + pw('pd-tk', c.hasTickToken, 'TickTick 설정에서 만든 토큰') + '</label>' +
+          '<div class="pd-row"><span class="pd-msg" id="pd-tm"></span><button id="pd-tt">TickTick 시험</button></div>' +
+          '<label>구글 클라이언트 ID<input id="pd-gid" autocomplete="off" value="' + String(c.gClientId || '').replace(/"/g, '&quot;') + '" placeholder="….apps.googleusercontent.com"></label>' +
+          '<label>구글 클라이언트 보안 비밀' + pw('pd-gs', c.hasGSecret, 'GOCSPX-로 시작하는 값') + '</label>' +
+          '<div class="pd-row"><span class="pd-msg" id="pd-gm">' + (c.hasGoogle ? '구글 캘린더 연결돼 있어요' : '') + '</span><button id="pd-gc">' + (c.hasGoogle ? '구글 다시 연결' : '구글 연결') + '</button></div>' +
+          '<label>노션 연결 열쇠' + pw('pd-nt', c.hasNotion, 'ntn_로 시작하는 값') + '</label>' +
+          '<label>Claude API 열쇠 (회고 Claude 정리, 유료)' + pw('pd-ak', c.hasAiKey, 'sk-ant-로 시작하는 값') + '</label>' +
+          '<details><summary style="cursor:pointer;color:#9a9a9a;font-size:12.5px">Firebase 설정</summary><label style="margin-top:6px">Firebase 화면에서 복사한 firebaseConfig 덩어리<textarea id="pd-fb">' + (c.firebase ? JSON.stringify(c.firebase, null, 1).replace(/</g, '&lt;') : '') + '</textarea></label></details>' +
+          '<div class="pd-row"><span class="pd-msg" id="pd-sm"></span><button id="pd-x">닫기</button><button class="pri" id="pd-sv">저장</button></div>');
+        var q = function (id) { return ov.querySelector('#' + id) }, msg = function (t, id) { q(id || 'pd-sm').textContent = t };
+        var collect = function () {
           var p = { setupSeen: true }, fbt = q('pd-fb').value.trim();
-          if (fbt) { var fb = parseFirebase(fbt); if (!fb) return msg('Firebase 설정을 읽지 못했어요. 덩어리 전체를 붙여넣어 주세요'); p.firebase = fb }
+          if (fbt) { var fb = parseFirebase(fbt); if (!fb) throw new Error('Firebase 설정을 읽지 못했어요. 덩어리 전체를 붙여넣어 주세요'); p.firebase = fb }
           else p.firebase = null;
-          if (q('pd-tk').value.trim()) p.tickToken = q('pd-tk').value.trim();
-          D.setConfig(p).then(function () { msg('저장했어요. 새로고침하면 적용돼요'); q('pd-tk').value = '' }).catch(function (e) { msg(cleanErr(e).message) });
+          var v = function (id) { return q(id).value.trim() };
+          if (v('pd-tk')) p.tickToken = v('pd-tk');
+          p.gClientId = v('pd-gid');
+          if (v('pd-gs')) p.gSecret = v('pd-gs');
+          if (v('pd-nt')) p.notionToken = v('pd-nt');
+          if (v('pd-ak')) p.aiKey = v('pd-ak');
+          return p;
         };
+        var save = function () {
+          var p; try { p = collect() } catch (e) { return Promise.reject(e) }
+          return D.setConfig(p).then(function (r) { ['pd-tk', 'pd-gs', 'pd-nt', 'pd-ak'].forEach(function (id) { if (q(id).value) { q(id).value = ''; q(id).placeholder = '저장돼 있어요 (바꿀 때만 입력)' } }); cfgP = Promise.resolve(r); return r });
+        };
+        q('pd-x').onclick = function () { ov.remove(); D.setConfig({ setupSeen: true }) };
+        q('pd-sv').onclick = function () { save().then(function () { msg('저장했어요. F5를 누르면 적용돼요') }).catch(function (e) { msg(cleanErr(e).message) }) };
         q('pd-tt').onclick = function () {
-          msg('TickTick에 연결해 보는 중…');
-          D.mcpCall('TickTick', 'list_projects', {}).then(function (r) {
-            var t = r && r.content ? r.content.map(function (x) { return x.text || '' }).join('') : '';
-            var n = null; try { var j = JSON.parse(t); n = Array.isArray(j) ? j.length : (j && Array.isArray(j.result) ? j.result.length : null) } catch (_) { }
-            msg(r && r.isError ? '연결은 됐지만 오류: ' + t.slice(0, 120) : '연결됐어요' + (n !== null ? ' · 목록 ' + n + '개' : ''));
-          }).catch(function (e) { msg(cleanErr(e).message.slice(0, 160)) });
+          save().then(function () {
+            msg('TickTick에 연결해 보는 중…', 'pd-tm');
+            return D.mcpCall('TickTick', 'list_projects', {}).then(function (r) {
+              var t = r && r.content ? r.content.map(function (x) { return x.text || '' }).join('') : '';
+              var n = null; try { var j = JSON.parse(t); n = Array.isArray(j) ? j.length : (j && Array.isArray(j.result) ? j.result.length : null) } catch (_) { }
+              msg(r && r.isError ? '연결은 됐지만 오류: ' + t.slice(0, 120) : '연결됐어요' + (n !== null ? ' · 목록 ' + n + '개' : ''), 'pd-tm');
+            });
+          }).catch(function (e) { msg(cleanErr(e).message.slice(0, 160), 'pd-tm') });
+        };
+        q('pd-gc').onclick = function () {
+          save().then(function () {
+            msg('브라우저에 구글 화면이 열려요. 허용을 누르고 돌아와 주세요', 'pd-gm');
+            return D.googleConnect();
+          }).then(function () {
+            return D.mcpCall('Google Calendar', 'list_calendars', {}).then(function (r) {
+              var t = r && r.content ? r.content.map(function (x) { return x.text || '' }).join('') : '';
+              var n = null; try { n = (JSON.parse(t).calendars || []).length } catch (_) { }
+              msg(r && r.isError ? '연결은 됐지만 오류: ' + t.slice(0, 120) : '구글 캘린더 연결됐어요' + (n !== null ? ' · 캘린더 ' + n + '개' : '') + '. F5를 누르면 보여요', 'pd-gm');
+            });
+          }).catch(function (e) { msg(cleanErr(e).message.slice(0, 160), 'pd-gm') });
         };
       });
     });
@@ -135,7 +167,14 @@
       if (name === 'downloads') {
         return { save: function (o) { return D ? D.saveFile(o.filename, o.data) : Promise.resolve(browserDownload(o.filename, o.data)) } };
       }
-      return null; // sample(AI 정리), desktop(Claude 설치 기능) 등은 이 프로그램에 없음
+      if (name === 'sample') { // 회고 'Claude 정리' — Claude API 열쇠가 있을 때만
+        if (!D || !D.sample) return null;
+        var c = await getCfg(true);
+        if (!c.hasAiKey) return null;
+        var call = function (p, j) { return D.sample(String(p), j).catch(function (e) { throw cleanErr(e) }) };
+        return { json: function (p) { return call(p, true) }, text: function (p) { return call(p, false) }, complete: function (p) { return call(p, false) } };
+      }
+      return null; // desktop(Claude 설치 기능)은 이 프로그램엔 필요 없음
     }
   };
   try { Object.defineProperty(window, 'claude', { value: claude, configurable: false, writable: false }) } catch (_) { window.claude = claude }
