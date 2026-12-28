@@ -9,6 +9,7 @@
   'use strict';
   var D = window.plannerDesktop || null;
   try { document.documentElement.setAttribute('data-theme', 'dark') } catch (_) { } // 늘 다크 모드
+  var APPV = (String(navigator.userAgent).match(/\/(0\.\d+\.\d+)(?=\s|$)/) || [])[1] || ''; // 프로그램 버전(Electron이 화면 정보에 붙여 줌)
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms) }) };
   var cleanErr = function (e) { return new Error(String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')) };
 
@@ -71,7 +72,7 @@
     return getCfg(true).then(function (c) {
       return whenBody().then(function () {
         var pw = function (id, has, ph) { return '<input id="' + id + '" type="password" autocomplete="off" placeholder="' + (has ? '저장돼 있어요 (바꿀 때만 입력)' : ph) + '">' };
-        var ov = box('<h3>연결 설정</h3>' +
+        var ov = box('<h3>연결 설정' + (APPV ? ' <small style="color:#8a8a8a;font-weight:400">프로그램 ' + APPV + '</small>' : '') + '</h3>' +
           '<label>TickTick API 토큰' + pw('pd-tk', c.hasTickToken, 'TickTick 설정에서 만든 토큰') + '</label>' +
           '<div class="pd-row"><span class="pd-msg" id="pd-tm"></span><button id="pd-tt">TickTick 시험</button></div>' +
           '<label>구글 클라이언트 ID<input id="pd-gid" autocomplete="off" value="' + String(c.gClientId || '').replace(/"/g, '&quot;') + '" placeholder="….apps.googleusercontent.com"></label>' +
@@ -171,7 +172,7 @@
         if (!D || !D.sample) return null;
         var c = await getCfg(true);
         if (!c.hasAiKey) return null;
-        var call = function (p, j) { return D.sample(String(p), j).catch(function (e) { throw cleanErr(e) }) };
+        var call = function (p, j) { return D.sample(String(p), j).catch(function (e) { var m = cleanErr(e).message; if (/^Claude 오류 401/.test(m) && APPV && APPV < '0.2.1') m = '프로그램이 예전 버전(' + APPV + ')이라 Gemini 열쇠를 못 써요. 0.2.1을 설치해 주세요'; throw new Error(m) }) };
         return { json: function (p) { return call(p, true) }, text: function (p) { return call(p, false) }, complete: function (p) { return call(p, false) } };
       }
       return null; // desktop(Claude 설치 기능)은 이 프로그램엔 필요 없음
