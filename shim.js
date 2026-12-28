@@ -233,6 +233,39 @@
   };
   try { Object.defineProperty(window, 'claude', { value: claude, configurable: false, writable: false }) } catch (_) { window.claude = claude }
 
+  // ---------- 화면 배율 ----------
+  // 프로그램 화면이 예전 플래너(Claude 앱 안)보다 약 1.16배 커서 0.86으로 맞춤(세린 님 캡처 비교, Dec 29).
+  // 0.2.4부터는 프로그램 본체가 배율을 맞추므로 여기선 그 전 버전에서만 적용.
+  // CSS zoom은 좌표 기준이 섞여 팝업 위치가 틀어지므로, 위치 계산에 쓰이는 값들을 확대된 기준으로 통일함.
+  if (D && OLDAPP && !(APPV && APPV >= '0.2.4')) (function () {
+    var Z = 0.86;
+    try { var zz = parseFloat(localStorage.getItem('pd-zoom')); if (zz >= 0.5 && zz <= 1.5) Z = zz } catch (_) { }
+    if (Z === 1) return;
+    document.documentElement.style.zoom = String(Z);
+    var EP = Element.prototype;
+    var gbr = EP.getBoundingClientRect, gcr = EP.getClientRects;
+    var sc = function (r) { return new DOMRect(r.x / Z, r.y / Z, r.width / Z, r.height / Z) };
+    EP.getBoundingClientRect = function () { return sc(gbr.call(this)) };
+    EP.getClientRects = function () { var l = gcr.call(this), a = []; for (var i = 0; i < l.length; i++) a.push(sc(l[i])); a.item = function (i) { return a[i] }; return a };
+    if (window.Range) { var rbr = Range.prototype.getBoundingClientRect, rcr = Range.prototype.getClientRects; Range.prototype.getBoundingClientRect = function () { return sc(rbr.call(this)) }; Range.prototype.getClientRects = function () { var l = rcr.call(this), a = []; for (var i = 0; i < l.length; i++) a.push(sc(l[i])); a.item = function (i) { return a[i] }; return a } }
+    ['clientX', 'clientY', 'pageX', 'pageY', 'x', 'y'].forEach(function (k) {
+      var d = Object.getOwnPropertyDescriptor(MouseEvent.prototype, k); if (!d || !d.get) return;
+      Object.defineProperty(MouseEvent.prototype, k, { configurable: true, get: function () { return d.get.call(this) / Z } });
+    });
+    if (window.Touch) ['clientX', 'clientY', 'pageX', 'pageY'].forEach(function (k) {
+      var d = Object.getOwnPropertyDescriptor(Touch.prototype, k); if (!d || !d.get) return;
+      Object.defineProperty(Touch.prototype, k, { configurable: true, get: function () { return d.get.call(this) / Z } });
+    });
+    ['innerWidth', 'innerHeight'].forEach(function (k) {
+      var d = Object.getOwnPropertyDescriptor(window, k) || Object.getOwnPropertyDescriptor(Window.prototype, k); if (!d || !d.get) return;
+      Object.defineProperty(window, k, { configurable: true, get: function () { return d.get.call(window) / Z } });
+    });
+    var efp = Document.prototype.elementFromPoint, efps = Document.prototype.elementsFromPoint, crp = Document.prototype.caretRangeFromPoint;
+    Document.prototype.elementFromPoint = function (x, y) { return efp.call(this, x * Z, y * Z) };
+    if (efps) Document.prototype.elementsFromPoint = function (x, y) { return efps.call(this, x * Z, y * Z) };
+    if (crp) Document.prototype.caretRangeFromPoint = function (x, y) { return crp.call(this, x * Z, y * Z) };
+  })();
+
   // ---------- 포모 미니창 ----------
   // 플래너는 '화면 속 문서 창(documentPictureInPicture)'으로 미니창을 열게 돼 있음.
   // 프로그램 안에서는 같은 요청을 작은 창(window.open)으로 대신 열고, main.js가 그 창을 테두리 없이 항상 위로 띄움.
