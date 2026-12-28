@@ -172,7 +172,7 @@
         if (!D || !D.sample) return null;
         var c = await getCfg(true);
         if (!c.hasAiKey) return null;
-        var call = function (p, j) { return D.sample(String(p), j).catch(function (e) { var m = cleanErr(e).message; if (/^Claude 오류 401/.test(m) && APPV && APPV < '0.2.2') m = '프로그램이 예전 버전(' + APPV + ')이라 구글 열쇠를 못 써요. 0.2.2를 설치해 주세요'; throw new Error(m) }) };
+        var call = function (p, j) { return D.sample(String(p), j).catch(function (e) { var m = cleanErr(e).message; if (/^Claude 오류 401/.test(m) && APPV && APPV < '0.2.3') m = '프로그램이 예전 버전(' + APPV + ')이라 구글 열쇠를 못 써요. 0.2.3을 설치해 주세요'; throw new Error(m) }) };
         return { json: function (p) { return call(p, true) }, text: function (p) { return call(p, false) }, complete: function (p) { return call(p, false) } };
       }
       return null; // desktop(Claude 설치 기능)은 이 프로그램엔 필요 없음
