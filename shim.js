@@ -79,7 +79,7 @@
           '<label>구글 클라이언트 보안 비밀' + pw('pd-gs', c.hasGSecret, 'GOCSPX-로 시작하는 값') + '</label>' +
           '<div class="pd-row"><span class="pd-msg" id="pd-gm">' + (c.hasGoogle ? '구글 캘린더 연결돼 있어요' : '') + '</span><button id="pd-gc">' + (c.hasGoogle ? '구글 다시 연결' : '구글 연결') + '</button></div>' +
           '<label>노션 연결 열쇠' + pw('pd-nt', c.hasNotion, 'ntn_로 시작하는 값') + '</label>' +
-          '<label>AI 정리 열쇠 (구글 AI Studio 무료 열쇠 AIza… 또는 Claude API sk-ant-…)' + pw('pd-ak', c.hasAiKey, 'AIza로 시작하는 값') + '</label>' +
+          '<label>AI 정리 열쇠 (구글 AI Studio 무료 열쇠, 또는 Claude API sk-ant-…)' + pw('pd-ak', c.hasAiKey, 'AI Studio에서 복사한 값') + '</label>' +
           '<details><summary style="cursor:pointer;color:#9a9a9a;font-size:12.5px">Firebase 설정</summary><label style="margin-top:6px">Firebase 화면에서 복사한 firebaseConfig 덩어리<textarea id="pd-fb">' + (c.firebase ? JSON.stringify(c.firebase, null, 1).replace(/</g, '&lt;') : '') + '</textarea></label></details>' +
           '<div class="pd-row"><span class="pd-msg" id="pd-sm"></span><button id="pd-x">닫기</button><button class="pri" id="pd-sv">저장</button></div>');
         var q = function (id) { return ov.querySelector('#' + id) }, msg = function (t, id) { q(id || 'pd-sm').textContent = t };
@@ -172,7 +172,7 @@
         if (!D || !D.sample) return null;
         var c = await getCfg(true);
         if (!c.hasAiKey) return null;
-        var call = function (p, j) { return D.sample(String(p), j).catch(function (e) { var m = cleanErr(e).message; if (/^Claude 오류 401/.test(m) && APPV && APPV < '0.2.1') m = '프로그램이 예전 버전(' + APPV + ')이라 Gemini 열쇠를 못 써요. 0.2.1을 설치해 주세요'; throw new Error(m) }) };
+        var call = function (p, j) { return D.sample(String(p), j).catch(function (e) { var m = cleanErr(e).message; if (/^Claude 오류 401/.test(m) && APPV && APPV < '0.2.2') m = '프로그램이 예전 버전(' + APPV + ')이라 구글 열쇠를 못 써요. 0.2.2를 설치해 주세요'; throw new Error(m) }) };
         return { json: function (p) { return call(p, true) }, text: function (p) { return call(p, false) }, complete: function (p) { return call(p, false) } };
       }
       return null; // desktop(Claude 설치 기능)은 이 프로그램엔 필요 없음
