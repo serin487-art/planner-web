@@ -278,60 +278,84 @@
   var DOCK = { h: null };
   if (D && D.onMiniMoved) D.onMiniMoved(function (info) { if (DOCK.h) DOCK.h(info) });
   function dockSetup(w, d, R) {
-    var CW = 214, CH = 93, ML = 10, MT = 8, SW = 10, SH = 73;
+    // TickTick 접힌 띠 캡처(125%) 실측: 띠 12x70, 오른쪽(왼쪽) 모서리 6, 바탕 #242424, 안쪽 홈 폭 4·#2e2e2e·위 4.5/아래 1.5, 아래로 옅은 그림자
+    // 창 왼쪽(오른쪽) 끝은 화면 끝에 고정, 폭만 바꾸고 카드는 CSS로 미끄러져 나오고 들어감(창을 휙 옮기지 않음)
+    var SW = 12, SH = 71, PT = 4, PB = 12, PS = 8, CW = 194, CM = 10, WH = PT + 73 + PB, NW = 214, NH = 93, NML = 10, NMT = 8;
     var st = d.createElement('style');
-    st.textContent = '#pdstrip{display:none}html.pdstrip body{display:none!important}' +
-      'html.pdstrip #pdstrip{display:block;position:fixed;inset:0;background:rgba(30,30,30,.92);-webkit-app-region:no-drag;app-region:no-drag;cursor:default}' +
-      'html.pdstrip.pdL #pdstrip{border-radius:0 5px 5px 0}html.pdstrip.pdR #pdstrip{border-radius:5px 0 0 5px}' +
-      '#pdstrip>b{position:absolute;left:50%;top:5px;bottom:5px;width:3px;margin-left:-1.5px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}' +
-      '#pdstrip>b>i{position:absolute;left:0;right:0;bottom:0;border-radius:2px;background:#cfcfcf;height:0}';
+    st.textContent =
+      'html.pddock body{padding:' + PT + 'px 0 ' + PB + 'px 0!important;transition:transform .24s cubic-bezier(.2,.8,.2,1),opacity .2s ease}' +
+      'html.pddock.pdR body{justify-content:flex-end}' +
+      'html.pddock:not(.pdopen) body{opacity:0;pointer-events:none}html.pddock.pdL:not(.pdopen) body{transform:translateX(-100%)}html.pddock.pdR:not(.pdopen) body{transform:translateX(100%)}' +
+      '#pdstrip{display:none}html.pddock #pdstrip{display:block;position:fixed;top:' + (PT + 1) + 'px;width:' + SW + 'px;height:' + SH + 'px;background:#242424;box-shadow:0 3px 9px rgba(0,0,0,.22);opacity:1;transition:opacity .16s ease;-webkit-app-region:no-drag;app-region:no-drag;cursor:default}' +
+      'html.pddock.pdL #pdstrip{left:0;border-radius:0 7px 7px 0}html.pddock.pdR #pdstrip{right:0;border-radius:7px 0 0 7px}' +
+      'html.pddock.pdopen #pdstrip{opacity:0;pointer-events:none}html.pdhide #pdstrip,html.pdhide body{visibility:hidden}' +
+      '#pdstrip>b{position:absolute;left:4px;width:4px;top:4.5px;bottom:1.5px;border-radius:2px;background:#2e2e2e;overflow:hidden}' +
+      '#pdstrip>b>i{position:absolute;left:0;right:0;bottom:0;border-radius:2px;background:#cfcfcf;height:0;transition:height .4s linear,background-color .2s}';
     d.head.appendChild(st);
     var sp = d.createElement('div'); sp.id = 'pdstrip'; sp.innerHTML = '<b><i></i></b>'; d.documentElement.appendChild(sp);
     var fill = sp.firstChild.firstChild;
-    var S = { side: null, peek: false, wa: null, y: 0, pb: null, tm: 0, open: 0 };
+    var S = { side: null, open: false, wa: null, y: 0, tm: 0, hov: 0, busy: 0 };
     function paint() {
       var c = d.querySelectorAll('.fmring circle'), p = 0, brk = false;
       if (c[1]) { var a = parseFloat(c[1].getAttribute('stroke-dasharray')) || 1, o = parseFloat(c[1].getAttribute('stroke-dashoffset')) || 0; p = Math.max(0, Math.min(1, 1 - o / a)); brk = /8a8a8a/i.test(c[1].getAttribute('stroke') || '') }
       var bt = d.querySelector('.fmbt button'), fa = bt && bt.getAttribute('data-fa'), run = !!(bt && bt.querySelector('rect'));
       var col = fa === 'go' ? '#5e5e5e' : fa === 'go3' ? '#cfcfcf' : !run ? '#b63039' : brk ? '#137d41' : '#cfcfcf';
       if (fa === 'go3') p = 1;
-      fill.style.height = (p * 100).toFixed(1) + '%'; fill.style.background = col;
+      fill.style.height = (p * 100).toFixed(2) + '%'; fill.style.backgroundColor = col;
     }
     paint(); new w.MutationObserver(paint).observe(d.body, { childList: true, subtree: true, attributes: true });
-    function set(b) { return D.miniBounds(b).catch(function () { return null }) }
-    function strip() {
-      S.peek = false; clearInterval(S.tm); S.tm = 0;
-      R.classList.add('pdstrip'); R.classList.toggle('pdL', S.side === 'L'); R.classList.toggle('pdR', S.side === 'R');
-      set({ x: S.side === 'L' ? S.wa.x : S.wa.x + S.wa.width - SW, y: S.y, width: SW, height: SH });
+    var frame = function () { return new Promise(function (r) { w.requestAnimationFrame(function () { w.requestAnimationFrame(r) }) }) };
+    var later = function (ms) { return new Promise(function (r) { setTimeout(r, ms) }) };
+    function box(open) {
+      var ww = open ? CW + CM : SW + PS;
+      return { x: S.side === 'L' ? S.wa.x : S.wa.x + S.wa.width - ww, y: S.y, width: ww, height: WH };
     }
-    function card() {
-      R.classList.remove('pdstrip', 'pdL', 'pdR');
-      var x = S.side === 'L' ? S.wa.x - ML : S.wa.x + S.wa.width - CW + ML;
-      S.pb = { x: x, y: S.y - MT, width: CW, height: CH }; S.peek = true;
-      set(S.pb).then(function () {
-        clearInterval(S.tm); var out = 0;
-        S.tm = setInterval(function () {
-          D.miniInfo().then(function (I) {
-            if (!I || !S.peek) return;
-            var b = I.b; if (Math.abs(b.x - S.pb.x) > 2 || Math.abs(b.y - S.pb.y) > 2) { clearInterval(S.tm); S.tm = 0; return } // 끌고 있음 → 놓을 때 판단
-            var inside = I.cur.x >= b.x && I.cur.x < b.x + b.width && I.cur.y >= b.y && I.cur.y < b.y + b.height;
-            out = inside ? 0 : out + 1; if (out >= 2) strip();
-          });
-        }, 300);
-      });
+    function resize(open) { // 오른쪽은 창 왼쪽 끝이 움직여서, 바뀌는 한 순간만 내용 숨김(엉뚱한 곳에 번쩍이는 것 막기)
+      var hide = S.side === 'R'; if (hide) R.classList.add('pdhide');
+      return D.miniBounds(box(open)).catch(function () { }).then(frame).then(function () { R.classList.remove('pdhide') });
+    }
+    function poll() {
+      clearInterval(S.tm); var out = 0, pb = box(true);
+      S.tm = setInterval(function () {
+        if (w.closed) { clearInterval(S.tm); return }
+        D.miniInfo().then(function (I) {
+          if (!I || !S.open || S.busy) return;
+          var b = I.b; if (Math.abs(b.x - pb.x) > 2 || Math.abs(b.y - pb.y) > 2) { clearInterval(S.tm); S.tm = 0; return } // 끄는 중 → 놓을 때 판단
+          var inside = I.cur.x >= b.x && I.cur.x < b.x + b.width && I.cur.y >= b.y && I.cur.y < b.y + b.height - PB + 2;
+          out = inside ? 0 : out + 1; if (out >= 3) collapse();
+        });
+      }, 150);
+    }
+    function expand() {
+      if (!S.side || S.open || S.busy) return; S.busy = 1;
+      resize(true).then(function () { S.open = true; R.classList.add('pdopen'); return later(260) }).then(function () { S.busy = 0; poll() });
+    }
+    function collapse() {
+      if (!S.side || !S.open || S.busy) return; S.busy = 1; clearInterval(S.tm); S.tm = 0;
+      S.open = false; R.classList.remove('pdopen');
+      later(250).then(function () { return resize(false) }).then(function () { S.busy = 0 });
+    }
+    function undock(b) {
+      clearInterval(S.tm); S.tm = 0; S.side = null; S.open = false; S.busy = 0;
+      R.classList.remove('pddock', 'pdopen', 'pdL', 'pdR', 'pdhide');
+      D.miniBounds({ x: b.x, y: b.y, width: NW, height: NH }).catch(function () { }).then(function () { w.dispatchEvent(new w.Event('resize')) });
     }
     function judge(I) {
       if (!I || !I.b) return; var b = I.b, wa = I.wa;
       var side = b.x <= wa.x + 2 ? 'L' : b.x + b.width >= wa.x + wa.width - 2 ? 'R' : null;
-      if (!side) { if (S.side) { S.side = null; S.peek = false; clearInterval(S.tm); R.classList.remove('pdstrip', 'pdL', 'pdR'); if (b.width !== CW || b.height !== CH) set({ x: b.x, y: b.y, width: CW, height: CH }) } return }
-      S.side = side; S.wa = wa; S.y = Math.min(Math.max(b.y + MT, wa.y), wa.y + wa.height - SH); strip();
+      if (!side) { if (S.side) undock(b); return }
+      var cardTop = S.side ? b.y + PT : b.y + NMT;
+      S.side = side; S.wa = wa; S.y = Math.round(Math.min(Math.max(cardTop - PT, wa.y), wa.y + wa.height - WH));
+      R.classList.add('pddock'); R.classList.toggle('pdL', side === 'L'); R.classList.toggle('pdR', side === 'R'); R.classList.add('pdopen'); S.open = true;
+      R.style.setProperty('--s', '1'); S.busy = 1;
+      resize(true).then(function () { return later(120) }).then(function () { S.busy = 0; collapse() });
     }
-    sp.addEventListener('mouseenter', function () { clearTimeout(S.open); S.open = setTimeout(function () { if (S.side && !S.peek) card() }, 120) });
-    sp.addEventListener('mouseleave', function () { clearTimeout(S.open) });
-    DOCK.h = function (I) { if (!w.closed) judge(I) };
-    w.addEventListener('pagehide', function () { clearInterval(S.tm); if (DOCK.h) DOCK.h = null });
+    sp.addEventListener('mouseenter', function () { clearTimeout(S.hov); S.hov = setTimeout(expand, 70) });
+    sp.addEventListener('mouseleave', function () { clearTimeout(S.hov) });
+    DOCK.h = function (I) { if (!w.closed && !S.busy) judge(I) };
     setTimeout(function () { D.miniInfo().then(judge).catch(function () { }) }, 400);
   }
+
 
   if (D) {
     var api = {
@@ -367,7 +391,7 @@
             'html.pdg .fpip .fmlab{display:block;font-size:12px;line-height:14px;padding-top:1px;color:rgba(255,255,255,.75);cursor:pointer;-webkit-app-region:no-drag;app-region:no-drag}html.pdg .fpip .fmlab::after{content:" \\203A";color:rgba(255,255,255,.55)}html.pdg .fpip .fmlab:hover{color:#fff}' +
             'html.pdg .fpip .fmt{display:block;font-size:19.5px;font-weight:400;line-height:22px;margin-top:4px;letter-spacing:0;color:#fff}';
           d.head.appendChild(g);
-          var fit = function () { var W = w.innerWidth, H = w.innerHeight, big = W >= 210 && H >= 88; R.classList.toggle('pdsh', big); R.style.setProperty('--s', big ? '1' : String(Math.min(W / 194, H / 73).toFixed(4))) };
+          var fit = function () { if (R.classList.contains('pddock')) { R.style.setProperty('--s', '1'); return } var W = w.innerWidth, H = w.innerHeight, big = W >= 210 && H >= 88; R.classList.toggle('pdsh', big); R.style.setProperty('--s', big ? '1' : String(Math.min(W / 194, H / 73).toFixed(4))) };
           fit(); w.addEventListener('resize', fit);
           if (D.miniSize) D.miniSize(214, 93).catch(function () { });
           d.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.fmlab') && D.showMain) D.showMain() });
