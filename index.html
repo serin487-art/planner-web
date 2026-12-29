@@ -2089,10 +2089,12 @@ function autoRoll(t){const g=rGoal(t);if(!g)return false;const c=rCount(t);if(c=
 function rTxt(t){const K=rKids2(t);if(K.length>1){const w=rWk(t),g=rGoal(t);return"↻ "+K.map(k=>`${kCount(k,w)}/${g}`).join(" · ")}const c=rCount(t),g=rGoal(t);return`↻ ${c===null?"–":c}${g?"/"+g:""}`}
 function isR(t){return!!(t.lk||rKids(t).length)}
 function wCount(t,w){if(!t.lk||TT.state!=="ok")return null;const a=w||ymd(monOf(t.date?pd(t.date):today)),b=addDay(a,7);return TT.items.filter(i=>i.done&&!i.gh&&i.name===t.lk.name&&i.pid===t.lk.pid&&i.gd>=a&&i.gd<b).length}
+/* TickTick이 답하지 않으면 무한 '불러오는 중' 대신 오류로 보여 줌(Dec 29) */
+function ttTO(p,ms){return Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error("TickTick이 응답하지 않아요. 프로그램을 껐다 켜면 다시 연결돼요")),ms))])}
 async function loadTT(ym,quiet){
   if(!quiet){if(TT.key===ym&&TT.state!=="error")return;TT={...TT,key:ym,state:"loading",items:[]};bgRender()}
   try{const mcp=await claude.use("mcp");if(!mcp)throw new Error("연결할 수 없는 환경이에요. Claude 앱이나 claude.ai에서 열어 주세요.");
-    const call=(tool,input)=>mcp.callTool("TickTick",tool,input).then(tpay);
+    const call=(tool,input)=>ttTO(mcp.callTool("TickTick",tool,input).then(tpay),40000);
     if(!Object.keys(TT.projects).length){const ps=await call("list_projects",{});(Array.isArray(ps)?ps:[]).forEach(x=>{TT.projects[x.id]=x.name;if(/^#[0-9a-f]{3,8}$/i.test(x.color||""))(TT.pcol??={})[x.name]=x.color})}
     const w=weeksOf(ym),a=pd(w[0]),z=new Date(pd(w[w.length-1]).getTime()+7*864e5);const items=[];
     for(let d=new Date(a);d<z;d=new Date(d.getTime()+14*864e5)){const e=new Date(Math.min(d.getTime()+14*864e5,z.getTime()));
@@ -2172,7 +2174,7 @@ function dedupImp(){const oid=v=>parseInt(String(v).slice(0,8),16)||0;const bad=
   if(!bad.size)return false;S.tasks=S.tasks.filter(t=>!bad.has(t.id));return true}
 async function syncAll(pull){if(!S.syncOn)return;if(SY.hold&&Date.now()<SY.hold){clearTimeout(SY.ht);SY.ht=setTimeout(()=>syncAll(pull),SY.hold-Date.now()+500);return}if(SY.busy){SY.again=true;SY.pull=SY.pull||pull;return}SY.busy=true;let ch=false,nr=false;
   try{const mcp=await claude.use("mcp");if(!mcp)throw new Error("연결할 수 없는 환경이에요.");
-    const call=async(tool,input)=>{const r=await mcp.callTool("TickTick",tool,input);const p=tpay(r);if(r&&r.isError||p&&p.error)throw new Error(String((p&&p.error)||JSON.stringify(p)).slice(0,160));return p};
+    const call=async(tool,input)=>{const r=await ttTO(mcp.callTool("TickTick",tool,input),60000);const p=tpay(r);if(r&&r.isError||p&&p.error)throw new Error(String((p&&p.error)||JSON.stringify(p)).slice(0,160));return p};
     if(!Object.keys(TT.projects).length){const ps=await call("list_projects",{});(Array.isArray(ps)?ps:[]).forEach(x=>{TT.projects[x.id]=x.name})}
     syncFix();if(dedupImp())ch=true;
     /* 1) 플래너 → TickTick */
