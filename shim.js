@@ -285,6 +285,22 @@
         var st = d.createElement('style');
         st.textContent = 'html,body{-webkit-app-region:drag;app-region:drag;user-select:none;-webkit-user-select:none}button,input,select,[data-fa],[data-fp],[data-fm]{-webkit-app-region:no-drag;app-region:no-drag}';
         d.head.appendChild(st);
+        // 0.2.7부터: 창이 투명이라 TickTick 포커스 미니창처럼 둥근 반투명 카드로 그림(색은 플래너 흰색·회색). 0.2.6 이하는 예전 그대로
+        if (APPV && APPV >= '0.2.7') {
+          d.documentElement.classList.add('pdg');
+          var g = d.createElement('style');
+          g.textContent = 'html.pdg,html.pdg body{background:transparent!important;height:100%;margin:0;overflow:hidden}' +
+            'html.pdg .fpip{width:100%;height:100%;box-sizing:border-box;gap:10px;padding:0 14px 0 11px;background:rgba(34,34,34,.84);border:1px solid rgba(255,255,255,.07);border-radius:13px;box-shadow:none}' +
+            'html.pdg .fpip .fmring,html.pdg .fpip .fmring>svg{width:40px;height:40px}' +
+            'html.pdg .fpip .fmring circle:first-child{stroke:rgba(255,255,255,.13)}' +
+            'html.pdg .fpip .fmbt{gap:0}html.pdg .fpip .fmbt button{width:22px;height:22px}html.pdg .fpip .fmbt button:hover{background:rgba(255,255,255,.1)}' +
+            'html.pdg .fpip .fmbt button+button{position:fixed;top:4px;right:4px;width:16px;height:16px;border-radius:5px;color:#8a8a8a;opacity:0;transition:opacity .12s}' +
+            'html.pdg .fpip:hover .fmbt button+button{opacity:1}html.pdg .fpip .fmbt button+button:hover{color:#ececec}' +
+            'html.pdg .fpip .fmlab{font-size:11px;line-height:1.25;cursor:pointer;-webkit-app-region:no-drag;app-region:no-drag}html.pdg .fpip .fmlab::after{content:" \\203A"}html.pdg .fpip .fmlab:hover{color:#ececec}' +
+            'html.pdg .fpip .fmt{font-size:22px;line-height:1.1}';
+          d.head.appendChild(g);
+          d.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.fmlab') && D.showMain) D.showMain() });
+        }
         document.querySelectorAll('link[rel="stylesheet"][href*="fonts.googleapis"]').forEach(function (l) { var n = d.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; d.head.appendChild(n) });
         var hides = [], add = w.addEventListener.bind(w);
         try { w.addEventListener = function (t, f, opt) { if (t === 'pagehide') hides.push(f); return add(t, f, opt) } } catch (_) { }
