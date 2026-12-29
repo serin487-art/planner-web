@@ -272,6 +272,67 @@
   // 플래너는 '화면 속 문서 창(documentPictureInPicture)'으로 미니창을 열게 돼 있음.
   // 프로그램 안에서는 같은 요청을 작은 창(window.open)으로 대신 열고, main.js가 그 창을 테두리 없이 항상 위로 띄움.
   // (Electron에도 같은 이름의 기능이 있지만 'no window' 오류로 열리지 않아서 무조건 바꿔 끼움 — 2026-12-28 시험)
+  // ---------- 미니창 가장자리 접기(0.2.9~) ----------
+  // 화면 왼쪽·오른쪽 끝에 끌어다 놓으면 얇은 띠로 접히고, 띠 안 세로 바가 아래에서 차오름. 띠에 마우스 올리면 펼침, 벗어나면 다시 접힘 (TickTick처럼, Dec 29)
+  // 바 색: 진행 #cfcfcf, 멈춤 #b63039(부업 색), 휴식 #137d41(건강 색)
+  var DOCK = { h: null };
+  if (D && D.onMiniMoved) D.onMiniMoved(function (info) { if (DOCK.h) DOCK.h(info) });
+  function dockSetup(w, d, R) {
+    var CW = 214, CH = 93, ML = 10, MT = 8, SW = 10, SH = 73;
+    var st = d.createElement('style');
+    st.textContent = '#pdstrip{display:none}html.pdstrip body{display:none!important}' +
+      'html.pdstrip #pdstrip{display:block;position:fixed;inset:0;background:rgba(30,30,30,.92);-webkit-app-region:no-drag;app-region:no-drag;cursor:default}' +
+      'html.pdstrip.pdL #pdstrip{border-radius:0 5px 5px 0}html.pdstrip.pdR #pdstrip{border-radius:5px 0 0 5px}' +
+      '#pdstrip>b{position:absolute;left:50%;top:5px;bottom:5px;width:3px;margin-left:-1.5px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}' +
+      '#pdstrip>b>i{position:absolute;left:0;right:0;bottom:0;border-radius:2px;background:#cfcfcf;height:0}';
+    d.head.appendChild(st);
+    var sp = d.createElement('div'); sp.id = 'pdstrip'; sp.innerHTML = '<b><i></i></b>'; d.documentElement.appendChild(sp);
+    var fill = sp.firstChild.firstChild;
+    var S = { side: null, peek: false, wa: null, y: 0, pb: null, tm: 0, open: 0 };
+    function paint() {
+      var c = d.querySelectorAll('.fmring circle'), p = 0, brk = false;
+      if (c[1]) { var a = parseFloat(c[1].getAttribute('stroke-dasharray')) || 1, o = parseFloat(c[1].getAttribute('stroke-dashoffset')) || 0; p = Math.max(0, Math.min(1, 1 - o / a)); brk = /8a8a8a/i.test(c[1].getAttribute('stroke') || '') }
+      var bt = d.querySelector('.fmbt button'), fa = bt && bt.getAttribute('data-fa'), run = !!(bt && bt.querySelector('rect'));
+      var col = fa === 'go' ? '#5e5e5e' : fa === 'go3' ? '#cfcfcf' : !run ? '#b63039' : brk ? '#137d41' : '#cfcfcf';
+      if (fa === 'go3') p = 1;
+      fill.style.height = (p * 100).toFixed(1) + '%'; fill.style.background = col;
+    }
+    paint(); new w.MutationObserver(paint).observe(d.body, { childList: true, subtree: true, attributes: true });
+    function set(b) { return D.miniBounds(b).catch(function () { return null }) }
+    function strip() {
+      S.peek = false; clearInterval(S.tm); S.tm = 0;
+      R.classList.add('pdstrip'); R.classList.toggle('pdL', S.side === 'L'); R.classList.toggle('pdR', S.side === 'R');
+      set({ x: S.side === 'L' ? S.wa.x : S.wa.x + S.wa.width - SW, y: S.y, width: SW, height: SH });
+    }
+    function card() {
+      R.classList.remove('pdstrip', 'pdL', 'pdR');
+      var x = S.side === 'L' ? S.wa.x - ML : S.wa.x + S.wa.width - CW + ML;
+      S.pb = { x: x, y: S.y - MT, width: CW, height: CH }; S.peek = true;
+      set(S.pb).then(function () {
+        clearInterval(S.tm); var out = 0;
+        S.tm = setInterval(function () {
+          D.miniInfo().then(function (I) {
+            if (!I || !S.peek) return;
+            var b = I.b; if (Math.abs(b.x - S.pb.x) > 2 || Math.abs(b.y - S.pb.y) > 2) { clearInterval(S.tm); S.tm = 0; return } // 끌고 있음 → 놓을 때 판단
+            var inside = I.cur.x >= b.x && I.cur.x < b.x + b.width && I.cur.y >= b.y && I.cur.y < b.y + b.height;
+            out = inside ? 0 : out + 1; if (out >= 2) strip();
+          });
+        }, 300);
+      });
+    }
+    function judge(I) {
+      if (!I || !I.b) return; var b = I.b, wa = I.wa;
+      var side = b.x <= wa.x + 2 ? 'L' : b.x + b.width >= wa.x + wa.width - 2 ? 'R' : null;
+      if (!side) { if (S.side) { S.side = null; S.peek = false; clearInterval(S.tm); R.classList.remove('pdstrip', 'pdL', 'pdR'); if (b.width !== CW || b.height !== CH) set({ x: b.x, y: b.y, width: CW, height: CH }) } return }
+      S.side = side; S.wa = wa; S.y = Math.min(Math.max(b.y + MT, wa.y), wa.y + wa.height - SH); strip();
+    }
+    sp.addEventListener('mouseenter', function () { clearTimeout(S.open); S.open = setTimeout(function () { if (S.side && !S.peek) card() }, 120) });
+    sp.addEventListener('mouseleave', function () { clearTimeout(S.open) });
+    DOCK.h = function (I) { if (!w.closed) judge(I) };
+    w.addEventListener('pagehide', function () { clearInterval(S.tm); if (DOCK.h) DOCK.h = null });
+    setTimeout(function () { D.miniInfo().then(judge).catch(function () { }) }, 400);
+  }
+
   if (D) {
     var api = {
       window: null,
@@ -313,6 +374,7 @@
           d.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.fmbt button+button'); if (!b) return; e.stopPropagation(); e.preventDefault(); w.close() }, true);
           d.addEventListener('mouseover', function (e) { var b = e.target.closest && e.target.closest('.fmbt button+button'); if (b) { b.title = '미니창 닫기'; b.setAttribute('aria-label', '미니창 닫기') } });
           var cx = d.createElement('style'); cx.textContent = 'html.pdg .fpip .fmbt button+button svg{display:none}html.pdg .fpip .fmbt button+button::before{content:"";width:8px;height:8px;background:linear-gradient(45deg,transparent 43%,currentColor 43%,currentColor 57%,transparent 57%),linear-gradient(-45deg,transparent 43%,currentColor 43%,currentColor 57%,transparent 57%)}'; d.head.appendChild(cx);
+          if (D.onMiniMoved && D.miniBounds && D.miniInfo) dockSetup(w, d, R);
         }
         document.querySelectorAll('link[rel="stylesheet"][href*="fonts.googleapis"]').forEach(function (l) { var n = d.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; d.head.appendChild(n) });
         var hides = [], add = w.addEventListener.bind(w);
