@@ -1025,6 +1025,8 @@ dialog.pinned .dpin,.mmw.pinned .dpin{color:var(--ink);opacity:1}dialog.pinned{z
 .topt{display:inline-flex;gap:2px;padding:3px;border-radius:99px;background:var(--s2);margin-left:6px}.topt button{font-size:13px;padding:4px 12px;border-radius:99px;color:var(--t2);font-weight:400;letter-spacing:0}.topt button.on{background:var(--s1);color:var(--t1);box-shadow:var(--sh),0 0 0 1px var(--b)}.topt button:not(.on):hover{color:var(--t1)}
 /* 창이 좁아도 머리 글자가 세로로 쪼개지지 않게(Dec 29) */
 nav h1,.topt,.topt button,nav .seg .nv,nav .cmbtn{white-space:nowrap}.topt{flex:none}nav h1{min-width:max-content!important}nav h1 i{flex:none}
+/* 주 창 안의 작은 포커스 카드는 안 씀(세린 님 Dec 29) — 타이머·따로 뜨는 미니창·Pomo 화면은 그대로 */
+html:not(.fwin) body>#foc.mini{display:none!important}
 @media(max-width:900px) and (min-width:701px){nav h1{font-size:15px}}
 nav.gymode .seg{visibility:hidden}
 .gy{--p1:var(--s1);--p2:var(--s2);--ln:var(--b);--tx:var(--t1);--ac:#c79101;--hv:light-dark(#fafaf9,#1a1a1a);color:var(--t1);line-height:1.5}
