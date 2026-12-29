@@ -190,9 +190,60 @@
       var user = await new Promise(function (r) { var off = firebase.auth().onAuthStateChanged(function (u) { off(); r(u) }) });
       if (!user) user = await loginBox();
       if (!user) return null;
+      try { inboxStart(fs, user) } catch (_) { }
       return fs.collection('users').doc(user.uid);
     })().catch(function (e) { console.error('[플래너] Firebase 연결 실패', e); return null });
     return rootP;
+  }
+
+  // ---------- 받은 편지함(Dec 29): Claude가 넣은 가계부 자료 → 띠에서 [넣기]로 적용 ----------
+  var IBX = { docs: [], el: null, t: 0 };
+  function inboxStart(fs, user) {
+    var tries = 0;
+    function go() {
+      var own = fs.collection('owner').doc('me');
+      own.get().then(function (d) { if (!d.exists) return own.set({ uid: user.uid }) }).then(function () {
+        fs.collection('inbox').onSnapshot(function (q) { IBX.docs = q.docs; inboxShow() }, function () { retry() });
+      }).catch(function () { retry() });
+    }
+    function retry() { if (++tries < 50) setTimeout(go, 10 * 60 * 1000) }
+    go();
+  }
+  function inboxLabel(o) {
+    if (o.kind === 'planner-gagye-balance') return '가계부 잔고 ' + ((o.acct || []).length) + '개';
+    if (o.kind === 'planner-gagye-import') return '가계부 자료(계좌 ' + ((o.acct || []).length) + ' · 부채 ' + ((o.debt || []).length) + ' · 고정지출 ' + ((o.fixB || []).length) + ')';
+    return '자료';
+  }
+  function inboxShow(msg) {
+    var d = IBX.docs[0];
+    if (!d && !msg) { if (IBX.el) { IBX.el.remove(); IBX.el = null } return }
+    if (!IBX.el) {
+      IBX.el = document.createElement('div'); IBX.el.id = 'pd-inbox';
+      var st = document.createElement('style');
+      st.textContent = '#pd-inbox{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:3000;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:10px;background:var(--card,#252525);border:1px solid var(--line,#333);box-shadow:0 10px 30px #0007;font-size:13px;color:var(--t2,#a4a4a4);white-space:nowrap}#pd-inbox b{color:var(--t1,#e6e6e6);font-weight:500}#pd-inbox button{border:1px solid var(--line,#333);background:none;color:var(--t1,#e6e6e6);border-radius:7px;padding:4px 11px;font:inherit;font-size:12px;cursor:pointer}#pd-inbox button.pr{background:var(--soft,#2e2e2e)}#pd-inbox button:hover{background:var(--soft,#2e2e2e)}#pd-inbox small{color:var(--t3,#6d6d6d);font-size:11px}';
+      IBX.el.appendChild(st); document.body.appendChild(IBX.el);
+      IBX.el.addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return; var cur = IBX.docs[0]; if (!cur) return inboxShow();
+        b.disabled = true;
+        if (b.dataset.a === 'go') {
+          var ev = new CustomEvent('pd-inbox', { detail: { data: cur.data(), res: '' } });
+          window.dispatchEvent(ev);
+          var res = ev.detail.res || '넣었어요';
+          cur.ref.delete().catch(function () { }).then(function () { inboxShow(res) });
+        } else cur.ref.delete().catch(function () { }).then(function () { inboxShow('버렸어요') });
+      });
+    }
+    var box = IBX.el; [].slice.call(box.childNodes).forEach(function (n) { if (n.tagName !== 'STYLE') n.remove() });
+    var sp = document.createElement('span');
+    if (msg && !d) {
+      sp.innerHTML = '<b></b>'; sp.firstChild.textContent = msg; box.appendChild(sp);
+      clearTimeout(IBX.t); IBX.t = setTimeout(function () { if (!IBX.docs[0] && IBX.el) { IBX.el.remove(); IBX.el = null } }, 4000); return;
+    }
+    var o = d.data() || {};
+    sp.innerHTML = 'Claude가 보낸 자료 · <b></b> <small></small>'; sp.querySelector('b').textContent = inboxLabel(o); sp.querySelector('small').textContent = String(o.from || '').slice(0, 60) + (IBX.docs.length > 1 ? ' · 남은 ' + (IBX.docs.length - 1) + '개' : '');
+    box.appendChild(sp);
+    var g = document.createElement('button'); g.className = 'pr'; g.dataset.a = 'go'; g.textContent = '넣기'; box.appendChild(g);
+    var x = document.createElement('button'); x.dataset.a = 'no'; x.textContent = '버리기'; box.appendChild(x);
   }
 
   // ---------- window.claude ----------
