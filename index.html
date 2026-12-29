@@ -1023,6 +1023,9 @@ body.tddrag,body.tddrag *{cursor:grabbing!important;-webkit-user-select:none!imp
 dialog.pinned .dpin,.mmw.pinned .dpin{color:var(--ink);opacity:1}dialog.pinned{z-index:950}dialog.pop .ph{cursor:move}.mmw-h{cursor:move}.mmw-h b{cursor:auto}
 /* 가계부 탭 (Dec 26) — 플래너 디자인에 맞춤(Dec 26 22:50) */
 .topt{display:inline-flex;gap:2px;padding:3px;border-radius:99px;background:var(--s2);margin-left:6px}.topt button{font-size:13px;padding:4px 12px;border-radius:99px;color:var(--t2);font-weight:400;letter-spacing:0}.topt button.on{background:var(--s1);color:var(--t1);box-shadow:var(--sh),0 0 0 1px var(--b)}.topt button:not(.on):hover{color:var(--t1)}
+/* 창이 좁아도 머리 글자가 세로로 쪼개지지 않게(Dec 29) */
+nav h1,.topt,.topt button,nav .seg .nv,nav .cmbtn{white-space:nowrap}.topt{flex:none}nav h1{min-width:max-content!important}nav h1 i{flex:none}
+@media(max-width:900px) and (min-width:701px){nav h1{font-size:15px}}
 nav.gymode .seg{visibility:hidden}
 .gy{--p1:var(--s1);--p2:var(--s2);--ln:var(--b);--tx:var(--t1);--ac:#c79101;--hv:light-dark(#fafaf9,#1a1a1a);color:var(--t1);line-height:1.5}
 .gy .nhead{margin:4px 0 20px}.gy .nact{display:flex;align-items:center;gap:6px;position:relative}.gy .nact .nbtn{display:inline-block}.gy .nact a.nbtn{display:inline-flex;align-items:center;text-decoration:none;letter-spacing:normal}
@@ -2445,7 +2448,7 @@ document.addEventListener("click",e=>{const root=e.target.closest&&e.target.clos
   else if(act==="edno"){GYX.ed="no:"+arg;gyDraw()}
   else if(act==="cpno"){const r=g.acct.find(x=>x.id===arg);if(r&&navigator.clipboard)navigator.clipboard.writeText(r.no||"").then(()=>alertMsg("계좌번호를 복사했어요"),()=>alertMsg("복사가 막혀 있어요. 번호를 눌러서 직접 복사해 주세요."))}
   else if(act==="nimp"){GYX.menu=false;gyDraw();const inp=document.createElement("input");inp.type="file";inp.accept=".json,application/json";inp.onchange=()=>{const f=inp.files[0];if(!f)return;f.text().then(t=>gyNotionImport(JSON.parse(t))).catch(e=>gyMsg("파일을 못 읽었어요: "+errS(e)))};inp.click()}
-  else if(act==="xls"){const inp=document.createElement("input");inp.type="file";inp.accept=".csv,.xlsx,.xls,text/csv";inp.onchange=()=>{if(inp.files[0])gyFile(inp.files[0])};inp.click()}
+  else if(act==="xls"){const inp=document.createElement("input");inp.type="file";inp.accept=".csv,.xlsx,.xls,.json,text/csv,application/json";inp.onchange=()=>{const f=inp.files[0];if(!f)return;if(/\.json$/i.test(f.name))return f.text().then(t=>gyNotionImport(JSON.parse(t))).catch(e=>gyMsg("파일을 못 읽었어요: "+errS(e)));gyFile(f)};inp.click()}
   else if(act==="impgo")gyImport();
   else if(act==="impx"){GYX.imp=null;gyDraw()}});
 function gyPAdd(y){const r={id:uid(),y,name:"",v:"",done:false};GYD().pay.push(r);GYU.sec="plan";gyUS();GYX.foc="pay:"+r.id+":name";save();gyDraw();gyFocus()}
