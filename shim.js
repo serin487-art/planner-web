@@ -309,6 +309,10 @@
           fit(); w.addEventListener('resize', fit);
           if (D.miniSize) D.miniSize(214, 93).catch(function () { });
           d.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.fmlab') && D.showMain) D.showMain() });
+          // 오른쪽 위 작은 버튼 = 미니창만 바로 닫기(타이머는 그대로). 원래는 진행 중이면 '끝내기'라 두 번 눌러야 꺼졌음 (Dec 29)
+          d.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.fmbt button+button'); if (!b) return; e.stopPropagation(); e.preventDefault(); w.close() }, true);
+          d.addEventListener('mouseover', function (e) { var b = e.target.closest && e.target.closest('.fmbt button+button'); if (b) { b.title = '미니창 닫기'; b.setAttribute('aria-label', '미니창 닫기') } });
+          var cx = d.createElement('style'); cx.textContent = 'html.pdg .fpip .fmbt button+button svg{display:none}html.pdg .fpip .fmbt button+button::before{content:"";width:8px;height:8px;background:linear-gradient(45deg,transparent 43%,currentColor 43%,currentColor 57%,transparent 57%),linear-gradient(-45deg,transparent 43%,currentColor 43%,currentColor 57%,transparent 57%)}'; d.head.appendChild(cx);
         }
         document.querySelectorAll('link[rel="stylesheet"][href*="fonts.googleapis"]').forEach(function (l) { var n = d.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; d.head.appendChild(n) });
         var hides = [], add = w.addEventListener.bind(w);
