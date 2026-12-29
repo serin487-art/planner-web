@@ -595,8 +595,8 @@ body{font-family:"Geist","Pretendard Variable","Pretendard","Noto Sans KR",syste
 #ctx.sel .cx-i{white-space:nowrap}
 nav h1{flex:1 1 0}nav .seg{order:1}nav::after{content:"";order:2;flex:1 1 0}
 #navmore{order:3;flex:none;width:32px;height:32px;padding:0;margin-left:-32px;text-align:center;border-radius:99px}
-#navmore:hover{background:var(--s2)}
-@media(max-width:600px){#navmore{margin-left:0}nav::after{display:none}}
+#navmore:hover{background:var(--s2)} #navreload{order:3;flex:none;width:32px;height:32px;padding:0;margin-left:-56px;display:inline-flex;align-items:center;justify-content:center;border-radius:99px;color:var(--t3,var(--mute))} #navreload:hover{background:var(--s2);color:var(--t1,var(--ink))} #navreload.spin svg{animation:navspin .7s linear infinite} @keyframes navspin{to{transform:rotate(360deg)}} #navreload~#navmore{margin-left:-8px}
+@media(max-width:600px){#navmore{margin-left:0}#navreload{margin-left:0}nav::after{display:none}}
 #ctx{font-size:13px}#ctx .cx-i{padding:5px 8px}
 nav .seg .nv,nav .seg .nv:hover{border:0}
 nav .seg .nv:not(.on):hover{color:var(--t1);background:light-dark(#00000008,#ffffff0d)}
@@ -1133,7 +1133,7 @@ body.wgdrag,body.wgdrag *{cursor:grabbing!important;user-select:none}
 <button class="nv" data-v="year">Yearly</button>
 <button class="nv" data-v="retro">Review</button>
 <button class="nv" data-v="pomo">Pomo</button></div>
-<button class="nvm" id="navmore" aria-label="더 보기">⋯</button>
+<button class="nvm" id="navreload" aria-label="새로고침" title="새로고침(최신 화면)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button> <button class="nvm" id="navmore" aria-label="더 보기">⋯</button>
 <div class="cats" id="cats" hidden></div>
 <div class="note" hidden><button id="reset">처음 상태로 되돌리기</button><button id="synct">TickTick 동기화 켜기</button></div>
 </nav>
@@ -2644,6 +2644,7 @@ document.addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)ret
   if(redo){if(!UND.rd.length)return;UND.st.push(cur);undoApply(UND.rd.pop())}else{if(!UND.st.length)return;UND.rd.push(cur);UND.t=0;undoApply(UND.st.pop())}},true);
 undoBase(JSON.stringify(S));
 document.getElementById("reset").onclick=()=>{S=seed();save();location.reload()};
+document.getElementById("navreload").onclick=e=>{const b=e.currentTarget;b.classList.add("spin");try{save()}catch(_){}const T=new Promise(r=>setTimeout(r,2500));Promise.race([Promise.all([location.href,"shim.js"].map(u=>fetch(u,{cache:"reload"}).catch(()=>{}))),T]).finally(()=>location.reload())};
 document.getElementById("navmore").onclick=e=>{e.stopPropagation();miniMenu(e.currentTarget,[[S.syncOn?"TickTick 동기화 끄기":"TickTick 동기화 켜기",()=>{if(S.syncOn){S.syncOn=false;save0();render()}else{S.syncOn=true;S.syncSince=Date.now()-6e4;S.snap=S.snap||{};save0();syncAll(true);render()}}],"-",[cloudLabel(),()=>{if(CL.err){CL.err="";cloudPush()}}],...(DK.st==="available"?[["PC 앱으로 설치",()=>DK.api.install.request().then(async()=>{DK.st=await DK.api.install.state()}).catch(()=>{})]]:DK.st==="installed"&&DK.api.install.open?[["PC 앱으로 열기",()=>DK.api.install.open()]]:[]),["백업 파일 받기",backupDownload],["백업 파일 불러오기",backupImport],...Object.keys((CL.remote&&CL.remote.days)||{}).sort().reverse().slice(0,7).map(k=>[`${k.slice(5).replace("-","/")} 백업으로 되돌리기`,()=>backupRestore(k)])])};
 main.addEventListener("click",e=>{POS={x:e.clientX,y:e.clientY};
   const gdt=e.target.closest("[data-gdate]");if(gdt){e.stopPropagation();return goalDateDialog(goalById(gdt.dataset.gdate))}
