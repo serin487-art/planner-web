@@ -309,32 +309,6 @@
           fit(); w.addEventListener('resize', fit);
           if (D.miniSize) D.miniSize(214, 93).catch(function () { });
           d.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.fmlab') && D.showMain) D.showMain() });
-          // 더블클릭 = 플래너 창 열기(버튼 빼고). 창 끌기 영역(app-region)은 마우스 신호가 화면에 안 와서 더블클릭을 못 받음
-          // → 카드 끌기를 화면 쪽에서 직접 함(moveTo, 화면 밖으로 거의 못 나가게) (Dec 29)
-          if (D.showMain) {
-            var nd = d.createElement('style'); nd.textContent = 'html.pdg,html.pdg body,html.pdg body *{-webkit-app-region:no-drag!important;app-region:no-drag!important}'; d.head.appendChild(nd);
-            var drag = null, raf = 0;
-            d.addEventListener('pointerdown', function (e) {
-              if (e.button !== 0 || (e.target.closest && e.target.closest('button,.fmlab'))) return;
-              drag = { id: e.pointerId, sx: e.screenX, sy: e.screenY, wx: w.screenX, wy: w.screenY, on: false };
-              try { d.body.setPointerCapture(e.pointerId) } catch (_) { }
-            });
-            d.addEventListener('pointermove', function (e) {
-              if (!drag || e.pointerId !== drag.id) return;
-              drag.lx = e.screenX; drag.ly = e.screenY;
-              if (!drag.on && Math.abs(drag.lx - drag.sx) + Math.abs(drag.ly - drag.sy) < 3) return; drag.on = true;
-              if (raf) return; raf = w.requestAnimationFrame(function () {
-                raf = 0; if (!drag) return; var s = w.screen, ow = w.outerWidth, oh = w.outerHeight;
-                var nx = Math.round(drag.wx + drag.lx - drag.sx), ny = Math.round(drag.wy + drag.ly - drag.sy);
-                nx = Math.min(Math.max(nx, (s.availLeft || 0) - ow + 60), (s.availLeft || 0) + s.availWidth - 60);
-                ny = Math.min(Math.max(ny, (s.availTop || 0)), (s.availTop || 0) + s.availHeight - 30);
-                w.moveTo(nx, ny);
-              });
-            });
-            var end = function (e) { if (drag && e.pointerId === drag.id) { try { d.body.releasePointerCapture(e.pointerId) } catch (_) { } drag = null } };
-            d.addEventListener('pointerup', end); d.addEventListener('pointercancel', end);
-            d.addEventListener('dblclick', function (e) { if (!(e.target.closest && e.target.closest('button'))) D.showMain() });
-          }
         }
         document.querySelectorAll('link[rel="stylesheet"][href*="fonts.googleapis"]').forEach(function (l) { var n = d.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; d.head.appendChild(n) });
         var hides = [], add = w.addEventListener.bind(w);
