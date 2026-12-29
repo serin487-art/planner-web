@@ -280,6 +280,7 @@
         if (api.window && !api.window.closed) { api.window.focus(); return api.window }
         var w = window.open('about:blank', 'planner-pomo-mini', 'popup=yes,width=' + (o.width || 260) + ',height=' + (o.height || 96));
         if (!w) throw new Error('미니창을 열지 못했어요');
+        try { if (o.width && o.height) w.resizeTo(o.width, o.height) } catch (_) { } // 프로그램이 정한 기본 크기 대신 화면이 원하는 크기로
         for (var i = 0; i < 50 && !(w.document && w.document.body && w.document.head); i++) await sleep(20);
         var d = w.document; d.title = '포커스';
         var st = d.createElement('style');
