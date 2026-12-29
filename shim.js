@@ -361,6 +361,7 @@
             'html.pdg .fpip .fmring circle{stroke-width:3.5}html.pdg .fpip .fmring circle:first-child{stroke:rgba(255,255,255,.1)}' +
             'html.pdg .fpip .fmbt{gap:0}html.pdg .fpip .fmbt button{width:30px;height:30px;color:#cfcfcf}html.pdg .fpip .fmbt button:first-child svg{width:17px;height:17px}html.pdg .fpip .fmbt button:hover{background:rgba(255,255,255,.08)}' +
             'html.pdg .fpip .fmbt button+button{position:absolute;left:161px;top:-5px;width:16px;height:16px;border-radius:5px;color:#8a8a8a;opacity:0;transition:opacity .12s}' +
+            'html.pdg .fpip .fmbt .pdstop{position:absolute;left:142px;top:-5px;width:16px;height:16px;border-radius:5px;color:#8a8a8a;opacity:0;transition:opacity .12s}html.pdg .fpip:hover .fmbt .pdstop{opacity:1}html.pdg .fpip .fmbt .pdstop:hover{color:#ececec;background:rgba(255,255,255,.08)}' +
             'html.pdg .fpip:hover .fmbt button+button{opacity:1}html.pdg .fpip .fmbt button+button:hover{color:#ececec;background:rgba(255,255,255,.08)}' +
             'html.pdg .fpip .fmtx{display:block;margin-left:9px}html.pdg .fpip .fmhd{display:block}' +
             'html.pdg .fpip .fmlab{display:block;font-size:12px;line-height:14px;padding-top:1px;color:rgba(255,255,255,.75);cursor:pointer;-webkit-app-region:no-drag;app-region:no-drag}html.pdg .fpip .fmlab::after{content:" \\203A";color:rgba(255,255,255,.55)}html.pdg .fpip .fmlab:hover{color:#fff}' +
@@ -371,9 +372,24 @@
           if (D.miniSize) D.miniSize(214, 93).catch(function () { });
           d.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.fmlab') && D.showMain) D.showMain() });
           // 오른쪽 위 작은 버튼 = 미니창만 바로 닫기(타이머는 그대로). 원래는 진행 중이면 '끝내기'라 두 번 눌러야 꺼졌음 (Dec 29)
-          d.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.fmbt button+button'); if (!b) return; e.stopPropagation(); e.preventDefault(); w.close() }, true);
-          d.addEventListener('mouseover', function (e) { var b = e.target.closest && e.target.closest('.fmbt button+button'); if (b) { b.title = '미니창 닫기'; b.setAttribute('aria-label', '미니창 닫기') } });
-          var cx = d.createElement('style'); cx.textContent = 'html.pdg .fpip .fmbt button+button svg{display:none}html.pdg .fpip .fmbt button+button::before{content:"";width:8px;height:8px;background:linear-gradient(45deg,transparent 43%,currentColor 43%,currentColor 57%,transparent 57%),linear-gradient(-45deg,transparent 43%,currentColor 43%,currentColor 57%,transparent 57%)}'; d.head.appendChild(cx);
+          var byp = false;
+          d.addEventListener('click', function (e) {
+            var s = e.target.closest && e.target.closest('.pdstop');
+            if (s) { e.stopPropagation(); e.preventDefault(); var o = d.querySelector('.fmbt button[data-fa="stop"]'); if (o) { byp = true; try { o.click() } finally { byp = false } } return }
+            if (byp) return;
+            var b = e.target.closest && e.target.closest('.fmbt button+button'); if (!b) return; e.stopPropagation(); e.preventDefault(); w.close()
+          }, true);
+          // 포커스 그만두기(■): 마우스 올리면 × 왼쪽에 작게. 진행 중일 때만(휴식 중엔 휴식 건너뛰기) (Dec 29)
+          var addStop = function () {
+            var bt = d.querySelector('.fmbt'), o = d.querySelector('.fmbt button[data-fa="stop"]');
+            if (!bt || !o || bt.querySelector('.pdstop')) return;
+            var s = d.createElement('button'); s.type = 'button'; s.className = 'pdstop'; s.title = o.title || '끝내기'; s.setAttribute('aria-label', s.title);
+            s.innerHTML = '<svg width="8" height="8" viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7" rx="1.2" fill="currentColor"/></svg>'; bt.appendChild(s);
+          };
+          addStop(); new w.MutationObserver(addStop).observe(d.body, { childList: true });
+
+          d.addEventListener('mouseover', function (e) { var b = e.target.closest && e.target.closest('.fmbt button+button:not(.pdstop)'); if (b) { b.title = '미니창 닫기'; b.setAttribute('aria-label', '미니창 닫기') } });
+          var cx = d.createElement('style'); cx.textContent = 'html.pdg .fpip .fmbt button+button:not(.pdstop) svg{display:none}html.pdg .fpip .fmbt button+button:not(.pdstop)::before{content:"";width:8px;height:8px;background:linear-gradient(45deg,transparent 43%,currentColor 43%,currentColor 57%,transparent 57%),linear-gradient(-45deg,transparent 43%,currentColor 43%,currentColor 57%,transparent 57%)}'; d.head.appendChild(cx);
           if (D.onMiniMoved && D.miniBounds && D.miniInfo) dockSetup(w, d, R);
         }
         document.querySelectorAll('link[rel="stylesheet"][href*="fonts.googleapis"]').forEach(function (l) { var n = d.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; d.head.appendChild(n) });
