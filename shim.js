@@ -228,7 +228,9 @@
         };
         return { json: function (p) { return call(p, true) }, text: function (p) { return call(p, false) }, complete: function (p) { return call(p, false) } };
       }
-      return null; // desktop(Claude 설치 기능)은 이 프로그램엔 필요 없음
+      // desktop: 창·작업표시줄 아이콘만 바꿀 수 있게(0.2.5부터). 나머지 기능은 없음
+      if (name === 'desktop' && D && typeof D.setIcon === 'function') return { app: { dock: { setIcon: function (u) { return D.setIcon(u) } } } };
+      return null;
     }
   };
   try { Object.defineProperty(window, 'claude', { value: claude, configurable: false, writable: false }) } catch (_) { window.claude = claude }
