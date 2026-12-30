@@ -2342,10 +2342,11 @@ document.addEventListener("keydown",e=>{if(!GAC.el||e.target!==GAC.inp||GAC.el.s
   else if(e.key==="Enter"&&GAC.i>=0&&!e.isComposing){e.preventDefault();e.stopPropagation();gacPick(B[GAC.i].dataset.gav)}else if(e.key==="Escape"){e.stopPropagation();gacClose()}},true);
 addEventListener("scroll",()=>{if(GAC.inp)gacOpen(GAC.inp)},true);
 /* 매달 자동 생성 */
+const gyNN=v=>String(v??"").replace(/\s*\([^()]*\)\s*$/,"").replace(/\s*\([^()]*\)\s*$/,"").replace(/\/\s*\d+\s*일?\s*$/,"").replace(/[\s:/()]/g,"").toLowerCase();
 function gyGen(ym){const g=GYD();if(ym>nextM(CURM))return false;let ch=false;
   g.incB.forEach(b=>{if((b.from||"")>ym||g.skip[b.id+"|"+ym]||g.inc.some(r=>r.b===b.id&&r.ym===ym))return;g.inc.push({id:uid(),ym,b:b.id,tag:b.tag||"",name:b.name||"",amt:b.amt||0,day:b.day||"",st:"시작 전",note:b.note||""});ch=true});
-  g.fixB.forEach(b=>{if((b.from||"")>ym||g.skip[b.id+"|"+ym]||g.fix.some(r=>r.b===b.id&&r.ym===ym))return;g.fix.push({id:uid(),ym,b:b.id,date:b.day?dOf(ym,b.day):"",gu:b.gu||"",name:b.name||"",who:b.who||"",amt:b.amt||0,st:"미납",note:b.note||"",imp:!!b.imp});ch=true});
-  g.debt.forEach(d=>{const k="d:"+d.id;if(d.st!=="상환필요"||!(Number(d.pay)>0)||!d.day||(d.from||"")>ym||(d.due&&d.due.slice(0,7)<ym)||g.skip[k+"|"+ym]||g.fix.some(r=>r.b===k&&r.ym===ym))return;g.fix.push({id:uid(),ym,b:k,date:dOf(ym,d.day),gu:"대출",name:d.name||"",who:"",amt:Number(d.pay)||0,st:"미납",note:"",imp:false});ch=true});
+  g.fixB.forEach(b=>{if((b.from||"")>ym||g.skip[b.id+"|"+ym]||g.fix.some(r=>r.b===b.id&&r.ym===ym))return;{const L=g.fix.filter(r=>r.ym===ym&&r.nk&&!r.b&&gyNN(r.name)===gyNN(b.name));if(L.length===1){L[0].b=b.id;ch=true;return}}g.fix.push({id:uid(),ym,b:b.id,date:b.day?dOf(ym,b.day):"",gu:b.gu||"",name:b.name||"",who:b.who||"",amt:b.amt||0,st:"미납",note:b.note||"",imp:!!b.imp});ch=true});
+  g.debt.forEach(d=>{const k="d:"+d.id;if(d.st!=="상환필요"||!(Number(d.pay)>0)||!d.day||(d.from||"")>ym||(d.due&&d.due.slice(0,7)<ym)||g.skip[k+"|"+ym]||g.fix.some(r=>r.b===k&&r.ym===ym))return;{const L=g.fix.filter(r=>r.ym===ym&&r.nk&&!r.b&&gyNN(r.name)===gyNN(d.name));if(L.length===1){L[0].b=k;ch=true;return}}g.fix.push({id:uid(),ym,b:k,date:dOf(ym,d.day),gu:"대출",name:d.name||"",who:"",amt:Number(d.pay)||0,st:"미납",note:"",imp:false});ch=true});
   return ch}
 /* 계산 */
 const gyInc=ym=>GYD().inc.filter(r=>r.ym===ym);
@@ -2446,15 +2447,16 @@ const debtRow=(d,full)=>{const p=Number(d.orig)>0?Math.max(0,Math.min(100,Math.r
 const gyGuCmp=(a,b)=>{const x=a||"",y=b||"";if(!x||x==="구분 없음")return y&&y!=="구분 없음"?1:0;if(!y||y==="구분 없음")return -1;return x.localeCompare(y,"ko")};
 const GYSO={debt:{o:[["","직접 정렬 (끌어서 옮기기)","직접"],["gu","구분순","구분순"],["name","상세 가나다순","상세순"],["bal","잔액 큰 순","잔액 큰 순"],["due","대출만기일 빠른 순","대출만기일 빠른 순"]]},fix:{o:[["","직접 정렬 (끌어서 옮기기)","직접"],["gu","구분순","구분순"],["name","상세 가나다순","상세순"],["amt","금액 큰 순","금액 큰 순"],["date","납부일 빠른 순","납부일 빠른 순"]]}};
 const GYVC={debt:{cols:{name:"상세",gu:"구분",prog:"갚은 정도",orig:"대출 금액",bal:"잔액",pay:"상환금/이자",day:"상환일",rate:"대출이율",start:"대출실행일",due:"대출만기일",st:"상환여부",sk:"신속여부",note:"비고",chg:"증감내역"},num:["orig","bal","pay"],grp:[["","없음"],["st","상환여부"],["gu","구분"],["sk","신속여부"]],flt:[["st","상환여부"],["gu","구분"],["sk","신속여부"]],sto:["상환필요","미상환","보류","상환완료"]},
-  fix:{cols:{date:"납부일",gu:"구분",name:"상세",who:"세린/하린",amt:"금액",st:"납부",note:"비고"},num:["amt"],grp:[["","없음"],["gu","구분"],["who","세린/하린"],["st","납부"],["ym","달"]],flt:[["gu","구분"],["who","세린/하린"],["st","납부"]],sto:["미납","납부","정산","보류"]}};
+  fix:{cols:{date:"납부일",gu:"구분",name:"상세",who:"세린/하린",amt:"금액",st:"납부",plan:"납부 예정",late:"연체",note:"비고상세",memo:"날짜 메모"},num:["amt"],grp:[["","없음"],["gu","구분"],["who","세린/하린"],["st","납부"],["plan","납부 예정"],["late","연체"],["ym","달"]],flt:[["gu","구분"],["who","세린/하린"],["st","납부"],["plan","납부 예정"],["late","연체"],["imp","중요"]],sto:["미납","납부","정산","보류"]}};
 function gyViews(w){const g=GYD();g.views??={};if(!Array.isArray(g.views[w])||!g.views[w].length){
   if(w==="debt"){const s=g.dsort||"",C=["name","gu","prog","bal","pay","due","st","sk"];g.views.debt=[{id:"st",name:"상환여부별",grp:"st",sort:s,cols:C.slice(),ex:{}},{id:"gu",name:"구분별",grp:"gu",sort:s,cols:C.slice(),ex:{}},{id:"t",name:"표",grp:"",sort:s,cols:["name","gu","orig","bal","pay","day","rate","start","due","st","sk","note","chg"],ex:{}}]}
-  else{const C=["date","gu","name","who","amt","st","note"];g.views.fix=[{id:"m",name:"이번 달",grp:"",src:"m",sort:"",cols:C.slice(),ex:{}},{id:"t",name:"표",grp:"ym",src:"all",sort:"date",cols:C.slice(),ex:{}},{id:"g",name:"구분별",grp:"gu",src:"m",sort:g.fsort||"",cols:["gu","who","name","amt","st","note"],ex:{}}]}}
+  else{const C=["date","gu","name","who","amt","st","plan","late","note","memo"];g.views.fix=[{id:"m",name:"이번 달",grp:"",src:"m",sort:"",cols:C.slice(),ex:{},m3:1},{id:"t",name:"표",grp:"ym",src:"all",sort:"date",cols:C.slice(),ex:{},m3:1},{id:"g",name:"구분별",grp:"gu",src:"m",sort:g.fsort||"",cols:["gu","who","name","amt","st","plan","late","note","memo"],ex:{},m3:1}]}}
+  if(w==="fix")g.views.fix.forEach(v=>{if(v.m3)return;v.m3=1;const i=v.cols.indexOf("st");if(!v.cols.includes("plan"))v.cols.splice(i<0?v.cols.length:i+1,0,"plan","late");if(!v.cols.includes("memo"))v.cols.push("memo")});
   if(w==="debt")g.views.debt.forEach(v=>{if(!v.m2){v.m2=1;if(v.cols.includes("note")&&!v.cols.includes("chg"))v.cols.splice(v.cols.indexOf("note")+1,0,"chg")}if(v.m1)return;v.m1=1;if(!v.cols.includes("sk")){const i=v.cols.indexOf("st");v.cols.splice(i<0?v.cols.length:i+1,0,"sk")}});
   return g.views[w]}
 const gyVKey=w=>w==="debt"?"td":"tf";
 function gyVCur(w){const V=gyViews(w),k=gyVKey(w);let v=V.find(x=>x.id===GYU[k]);if(!v){if(w==="fix"&&(GYU.tf==="c"||GYU.tf==="b"))return null;v=V[0];GYU[k]=v.id}return v}
-function gyVVal(w,r,f){if(f==="sk")return r.sk?"신속":"신속 아님";if(f==="st")return r.st||(w==="debt"?"미상환":"미납");if(f==="gu")return r.gu||"구분 없음";if(f==="who")return r.who||"없음";if(f==="ym")return r.ym||"";return String(r[f]??"")}
+function gyVVal(w,r,f){if(f==="sk")return r.sk?"신속":"신속 아님";if(f==="plan")return r.plan?"납부 예정":"납부 예정 아님";if(f==="late")return r.late?"연체":"연체 아님";if(f==="imp")return r.imp?"중요":"중요 아님";if(f==="st")return r.st||(w==="debt"?"미상환":"미납");if(f==="gu")return r.gu||"구분 없음";if(f==="who")return r.who||"없음";if(f==="ym")return r.ym||"";return String(r[f]??"")}
 function gyVSort(w,L,m){if(!m){if(w==="fix"){const o=GYD().foord||[];if(o.length){const ix=r=>{const i=o.indexOf(r.b||r.id);return i<0?1e4+L.indexOf(r):i};return L.slice().sort((a,b)=>ix(a)-ix(b))}}return L}
   const A=L.slice(),nm=(a,b)=>String(a.name||"").localeCompare(String(b.name||""),"ko");
   if(m==="gu")A.sort((a,b)=>gyGuCmp(a.gu,b.gu)||nm(a,b));else if(m==="name")A.sort(nm);else if(m==="bal"||m==="amt")A.sort((a,b)=>(Number(b[m])||0)-(Number(a[m])||0));else if(m==="due"||m==="date")A.sort((a,b)=>(a[m]||"9999").localeCompare(b[m]||"9999"));return A}
@@ -2467,7 +2469,7 @@ function gyVCell(w,r,k){if(w==="debt"){const d=r;switch(k){case"name":return tIn
     case"prog":{const p=Number(d.orig)>0?Math.max(0,Math.min(100,Math.round((1-(Number(d.bal)||0)/Number(d.orig))*100))):(d.st==="상환완료"?100:0);return`<div class="gy-bar" title="${p}%"><i style="width:${p}%;background:var(--ac)"></i></div>`}
     case"orig":case"bal":case"pay":return aIn("debt",d,k);case"day":return`<input class="gy-in s" ${yk("debt",d.id,"day")} value="${esc(dayL(d.day))}" placeholder="—">`;case"rate":return tIn("debt",d,"rate","%","s");
     case"start":case"due":return`<input class="gy-in" type="month" ${yk("debt",d.id,k)} value="${esc(d[k]||"")}">`;case"st":return sIn("debt",d,"st",["미상환","상환필요","상환완료","보류"],DSTC);case"sk":return`<button class="gy-ck${d.sk?" on":""}" data-ya="dsk:${d.id}" title="신속여부"></button>`;case"note":return tIn("debt",d,"note","","w");case"chg":return`<input class="gy-in w" ${yk("debt",d.id,"chg")} value="${esc(String(d.chg||"").replace(/\s*\n\s*/g," / "))}" placeholder="">`}return""}
-  switch(k){case"date":return dIn("fix",r,"date");case"gu":return gIn("fix",r,"gu","gu");case"name":return tIn("fix",r,"name","상세","w");case"who":return gIn("fix",r,"who","who","");case"amt":return aIn("fix",r,"amt");case"st":return sIn("fix",r,"st",["미납","납부","정산","보류"],FSTC);case"note":return tIn("fix",r,"note","","w")}return""}
+  switch(k){case"date":return dIn("fix",r,"date");case"gu":return gIn("fix",r,"gu","gu");case"name":return tIn("fix",r,"name","상세","w");case"who":return gIn("fix",r,"who","who","");case"amt":return aIn("fix",r,"amt");case"st":return sIn("fix",r,"st",["미납","납부","정산","보류"],FSTC);case"note":return tIn("fix",r,"note","","w");case"plan":case"late":return`<button class="gy-ck${r[k]?" on":""}" data-ya="fck:${k}:${r.id}" title="${k==="plan"?"납부 예정":"연체"}"></button>`;case"memo":return tIn("fix",r,"memo","","s")}return""}
 function gyVRow(w,r,C){const V=GYVC[w],dt=w==="debt",id=dt?r.id:(r.b||r.id);const cls=dt?"":(r.imp?"imp":r.st==="미납"&&r.date&&r.date<TODAY?"late":"");
   return`<tr ${dt?`data-did="${r.id}"`:`data-fid="${esc(id)}"`}${cls?` class="${cls}"`:""}>${C.map((k,i)=>{const n=V.num.includes(k),st=k==="prog"?' class="gy-prog"':"",inner=gyVCell(w,r,k);return i===0?`<td class="gy-gt${n?" n":""}${k==="prog"?" gy-prog":""}"><span class="gy-grip" draggable="true" ${dt?`data-dgrip="${r.id}"`:`data-fgrip="${esc(id)}"`} title="끌어서 순서 바꾸기">⋮⋮</span>${inner}</td>`:`<td${n?' class="n"':""}${st}>${inner}</td>`}).join("")}${dt?rAct("debt",r.id):rAct("fix",r.id,!!r.imp)}</tr>`}
 function gyVTable(w,v,rows){const V=GYVC[w];const C=(v.cols||[]).filter(k=>V.cols[k]);if(!C.length)C.push(Object.keys(V.cols)[0]);const n=C.length+1,nk=w==="debt"?"bal":"amt";
@@ -2587,7 +2589,23 @@ function gyImport(){const X=GYX.imp;if(!X)return;const g=GYD();const{d,m,a,t}=X.
 function gyMsg(t){GYX.msg=t;GYX.mt=Date.now();gyDraw()}
 /* 노션 자산관리 자료 넣기(Dec 29): 기존 것은 그대로 두고 없는 것만 더함. 계좌번호는 안 받음 */
 /* 잔고만 바꾸는 자료(Dec 29): 이름(+은행)이 딱 하나 맞는 계좌의 잔고 칸만, 나머지는 그대로 */
-function gyBalImport(o){const g=GYD(),Z=v=>String(v??"").replace(/\s+/g,"").toLowerCase();if(Array.isArray(o.debt)&&o.debt.length&&!(o.acct||[]).length){const D=v=>String(v??"").replace(/\D/g,"");const prev={};let nc=0,ns=0;const miss=[];
+/* 노션 '(12월) 가계계획관리' 수입·고정지출 기록 넣기(Dec 30): 같은 달·같은 이름(뒤 (n)·/ n일 뺀) 줄이 하나씩이면 합치고, 아니면 새 줄. 넣기 전 값은 g.nimpUndo에 */
+function gyNImport(o){const g=GYD(),inc=o.fixFrom==="notion-inc",A=inc?g.inc:g.fix,T=v=>String(v??"").slice(0,600),N=v=>Number(v)||0,Y=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")?v:"";const rows=(Array.isArray(o.fixB)?o.fixB:[]).flatMap(x=>x&&Array.isArray(x.r)?x.r:[x]);
+  const prev={},add=[];let na=0,nm=0,sk=0;const have=new Set(A.filter(r=>r.nk).map(r=>r.nk));
+  const ym=e=>inc?(/^\d{4}-\d{2}$/.test(e.ym||"")?e.ym:""):(Y(e.date).slice(0,7));
+  const cnt={};rows.forEach(e=>{const k=ym(e)+"|"+gyNN(e.name);cnt[k]=(cnt[k]||0)+1});
+  rows.forEach(e=>{if(!e||!e.k)return;if(have.has(e.k)){sk++;return}have.add(e.k);const m=ym(e),nn=gyNN(e.name);
+    const C=nn&&cnt[m+"|"+nn]===1?A.filter(r=>!r.nk&&(r.ym||"")===m&&gyNN(r.name)===nn&&(!inc||N(r.amt)===N(e.amt))):[];
+    if(C.length===1){const r=C[0];prev[r.id]=JSON.parse(JSON.stringify(r));r.nk=e.k;
+      if(inc){if(!N(r.amt))r.amt=N(e.amt);if(!r.tag)r.tag=T(e.tag);if((r.st||"시작 전")==="시작 전"&&e.st)r.st=e.st;if(!r.note)r.note=T(e.note)}
+      else{if(!N(r.amt))r.amt=N(e.amt);if(!r.date)r.date=Y(e.date);if(!r.gu)r.gu=T(e.gu);if(!r.who)r.who=T(e.who);if((r.st||"미납")==="미납"&&e.st)r.st=e.st;if(e.imp)r.imp=true;if(e.late)r.late=true;if(e.plan)r.plan=true;if(!r.memo)r.memo=T(e.memo);if(!r.note)r.note=T(e.note)}
+      nm++;return}
+    const id=uid();add.push(id);
+    if(inc)g.inc.push({id,ym:m,tag:T(e.tag),name:T(e.name),amt:N(e.amt),st:["시작 전","진행 중","완료"].includes(e.st)?e.st:"시작 전",note:T(e.note),nk:e.k});
+    else g.fix.push({id,ym:m,date:Y(e.date),gu:T(e.gu),name:T(e.name),who:T(e.who),amt:N(e.amt),st:["미납","납부","정산","보류"].includes(e.st)?e.st:"미납",note:T(e.note),imp:!!e.imp,late:!!e.late,plan:!!e.plan,memo:T(e.memo),nk:e.k});na++});
+  (g.nimpUndo??=[]).push({at:Date.now(),w:inc?"inc":"fix",add,prev});if(g.nimpUndo.length>8)g.nimpUndo.splice(0,g.nimpUndo.length-8);
+  save();gyDraw();return gyMsg(`노션 ${inc?"수입":"고정지출"} ${na}개 넣었어요${nm?` · 플래너에 있던 ${nm}개는 합침`:""}${sk?` · 이미 넣은 ${sk}개는 건너뜀`:""}`)}
+function gyBalImport(o){if(o&&(o.fixFrom==="notion-inc"||o.fixFrom==="notion-fix"))return gyNImport(o);const g=GYD(),Z=v=>String(v??"").replace(/\s+/g,"").toLowerCase();if(Array.isArray(o.debt)&&o.debt.length&&!(o.acct||[]).length){const D=v=>String(v??"").replace(/\D/g,"");const prev={};let nc=0,ns=0;const miss=[];
     g.debt.forEach(d=>{const M=(e,d)=>Z(e.gu)===Z(d.gu)&&(e.name?Z(e.name)===Z(d.name):g.debt.filter(x=>Z(x.gu)===Z(e.gu)).length===1);const C=o.debt.filter(e=>M(e,d));if(!C.length)return;prev[d.id]={note:d.note||"",chg:d.chg||"",sk:!!d.sk};let seg=String(d.note||"").split(" · ");
       const zi=seg.findIndex(x=>x.startsWith("증감: "));if(zi>=0){const zd=D(seg[zi]);const W=C.filter(e=>e.chg);const hit=W.find(e=>D(e.chg)===zd)||W.find(e=>zd&&D(e.chg).startsWith(zd))||(W.length===1?W[0]:null);if(hit){if(!d.chg)d.chg=hit.chg;seg.splice(zi,1);nc++}}
       else if(!d.chg){const W=C.filter(e=>e.chg);if(W.length===1&&g.debt.filter(x=>Z(x.name)===Z(d.name)&&Z(x.gu)===Z(d.gu)).length===1){d.chg=W[0].chg;nc++}}
@@ -2638,6 +2656,7 @@ document.addEventListener("click",e=>{const root=e.target.closest&&e.target.clos
   else if(act==="fold"){GYU.fo[arg]=!(GYU.fo[arg]??((arg==="i"+GYU.m||arg==="i"||arg==="f"+GYU.m)?false:true));gyUS();gyDraw()}
   else if(act==="del"){const k=p[0]+":"+p[1];if(GYX.del!==k){GYX.del=k;gyDraw();return}GYX.del="";const A=gyArr(p[0]);const i=A.findIndex(x=>x.id===p[1]);if(i>=0){const r=A[i];if((p[0]==="fix"||p[0]==="inc")&&r.b&&r.ym)g.skip[r.b+"|"+r.ym]=1;A.splice(i,1);save()}gyDraw()}
   else if(act==="imp"){const r=gyArr(p[0]).find(x=>x.id===p[1]);if(r){r.imp=!r.imp;save()}gyDraw()}
+  else if(act==="fck"){const r=g.fix.find(x=>x.id===p[1]);if(r&&(p[0]==="plan"||p[0]==="late")){r[p[0]]=!r[p[0]];save()}gyDraw()}
   else if(act==="dsk"){const r=g.debt.find(x=>x.id===p[0]);if(r){r.sk=!r.sk;save()}gyDraw()}
   else if(act==="ick"){const r=g.inc.find(x=>x.id===arg);if(r){r.st=r.st==="완료"?"시작 전":"완료";save()}gyDraw()}
   else if(act==="irep"){const r=g.inc.find(x=>x.id===arg);if(!r)return;if(r.b){g.incB=g.incB.filter(x=>x.id!==r.b);delete r.b}else{const id=uid();g.incB.push({id,from:r.ym||GYU.m,tag:r.tag,name:r.name,amt:r.amt,note:r.note});r.b=id;if(!r.ym)r.ym=GYU.m}save();gyDraw()}
