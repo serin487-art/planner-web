@@ -1064,7 +1064,7 @@ select.gy-tg{appearance:none;-webkit-appearance:none;border:0;outline:0;backgrou
 .gyvp-n{flex:1;min-width:0;background:var(--s2);border:1px solid transparent;border-radius:7px;color:var(--t1);font:inherit;font-size:13px;font-weight:500;padding:5px 8px;outline:none}.gyvp-n:focus{border-color:var(--line)}
 .gyvp-x{border:0;background:none;color:var(--t3);font-size:17px;cursor:pointer;padding:0 4px;line-height:1}.gyvp-x:hover{color:var(--t1)}
 .gyvp-s{border-top:1px solid var(--line);padding:9px 0 8px}
-.gyvp-l{font-size:11.5px;color:var(--t3);margin-bottom:7px}.gyvp-l span{margin-left:6px;opacity:.75}
+.gyvp-l{display:flex;align-items:center;width:100%;border:0;background:none;padding:0;font:inherit;font-size:11.5px;color:var(--t3);margin-bottom:7px;cursor:pointer;text-align:left}.gyvp-l:hover{color:var(--t1)}.gyvp-l b{display:inline-block;width:14px;font-weight:400;font-size:11px}.gyvp-l span{margin-left:6px;opacity:.75}.gyvp-s.fo{padding-bottom:2px}.gyvp-s.fo .gyvp-b{display:none}.gyvp-c.gk.on{background:var(--k);color:#eaeaea;border-color:color-mix(in srgb,var(--k) 70%,#fff 12%)}.gyvp-c.gk:not(.on){border-color:color-mix(in srgb,var(--k) 55%,transparent);color:var(--t3);opacity:.7;text-decoration:line-through}
 .gyvp-r{display:flex;flex-wrap:wrap;gap:4px}
 .gyvp-c{border:1px solid var(--line);background:none;color:var(--t3);border-radius:999px;padding:2px 9px;font:inherit;font-size:12px;cursor:pointer}.gyvp-c:hover{color:var(--t1)}
 .gyvp-c.on{background:var(--s2);color:var(--t1);border-color:transparent}
@@ -2516,12 +2516,15 @@ function gyVPDraw(){let p=document.querySelector(".gyvp");const v=GYVP&&view==="
   const chip=(a,on,t)=>`<button type="button" class="gyvp-c${on?" on":""}" ${a}>${esc(t)}</button>`;const src=w==="fix"?gyFixSrc(v):g.debt,ex=v.ex||{};
   const vals=f=>{const S=[...new Set(src.map(r=>gyVVal(w,r,f)).concat(ex[f]||[]))];if(f==="st")S.sort((a,b)=>{const ia=V.sto.indexOf(a),ib=V.sto.indexOf(b);return(ia<0?99:ia)-(ib<0?99:ib)});else S.sort(gyGuCmp);return S};
   const on=(v.cols||[]).filter(k=>V.cols[k]),off=Object.keys(V.cols).filter(k=>!on.includes(k)),n1=gyViews(w).length<2;
+  const FO=(()=>{try{return JSON.parse(localStorage.getItem("pd-gyvp-fo")||"{}")}catch(_){return{}}})();
+  const sec=(k,t,sub,body)=>`<div class="gyvp-s${FO[k]?" fo":""}"><button type="button" class="gyvp-l" data-vpt="${k}"><b>${FO[k]?"▸":"▾"}</b>${t}${sub&&!FO[k]?`<span>${sub}</span>`:""}</button><div class="gyvp-b">${body}</div></div>`;
+  const fchip=(f,x)=>{const o=!(ex[f]||[]).includes(x),cl=f==="gu"&&x!=="구분 없음"?` style="--k:${gyCol(x)}"`:"";return`<button type="button" class="gyvp-c${o?" on":""}${cl?" gk":""}"${cl} data-vpf="${f}" data-vpv="${esc(x)}">${esc(x)}</button>`};
   p.innerHTML=`<div class="gyvp-h"><input class="gyvp-n" data-vpn="1" value="${esc(v.name)}" placeholder="보기 이름" maxlength="20"><button type="button" class="gyvp-x" data-vpx="1" title="닫기">×</button></div>
-<div class="gyvp-s"><div class="gyvp-l">묶기</div><div class="gyvp-r">${V.grp.map(([k,t])=>chip(`data-vpg="${k}"`,(v.grp||"")===k,t)).join("")}</div></div>
-${w==="fix"?`<div class="gyvp-s"><div class="gyvp-l">범위</div><div class="gyvp-r">${chip('data-vps="m"',v.src!=="all","이번 달")}${chip('data-vps="all"',v.src==="all","모든 달")}</div></div>`:""}
-<div class="gyvp-s"><div class="gyvp-l">거르기<span>누르면 그 항목을 숨겨요</span></div>${V.flt.map(([f,t])=>`<div class="gyvp-fl"><span>${t}</span><div class="gyvp-r">${vals(f).map(x=>chip(`data-vpf="${f}" data-vpv="${esc(x)}"`,!(ex[f]||[]).includes(x),x)).join("")}</div></div>`).join("")}</div>
-<div class="gyvp-s"><div class="gyvp-l">구분 색<span>눌러서 색 바꾸기</span></div><div class="gyvp-r">${vals("gu").filter(x=>x!=="구분 없음").map(x=>`<button type="button" class="gyvp-c gyvp-gc" data-vgc="${esc(x)}"><i style="background:${gyCol(x)}"></i>${esc(x)}</button>`).join("")}</div></div>
-<div class="gyvp-s"><div class="gyvp-l">칸<span>⋮⋮ 끌어서 순서</span></div>${on.concat(off).map(k=>{const o=on.includes(k);return`<div class="gyvp-col${o?"":" off"}" data-vpc="${k}"${o?' draggable="true"':""}><span class="gyvp-g">${o?"⋮⋮":""}</span><button type="button" class="gyvp-ck${o?" on":""}" data-vpk="${k}" title="${o?"숨기기":"보이기"}">${o?"✓":""}</button><span>${V.cols[k]}</span></div>`}).join("")}</div>
+${sec("grp","묶기","",`<div class="gyvp-r">${V.grp.map(([k,t])=>chip(`data-vpg="${k}"`,(v.grp||"")===k,t)).join("")}</div>`)}
+${w==="fix"?sec("src","범위","",`<div class="gyvp-r">${chip('data-vps="m"',v.src!=="all","이번 달")}${chip('data-vps="all"',v.src==="all","모든 달")}</div>`):""}
+${sec("flt","거르기","누르면 그 항목을 숨겨요",V.flt.map(([f,t])=>`<div class="gyvp-fl"><span>${t}</span><div class="gyvp-r">${vals(f).map(x=>fchip(f,x)).join("")}</div></div>`).join(""))}
+${sec("gc","구분 색","눌러서 색 바꾸기",`<div class="gyvp-r">${vals("gu").filter(x=>x!=="구분 없음").map(x=>`<button type="button" class="gyvp-c gyvp-gc" data-vgc="${esc(x)}"><i style="background:${gyCol(x)}"></i>${esc(x)}</button>`).join("")}</div>`)}
+${sec("cols","칸","⋮⋮ 끌어서 순서",on.concat(off).map(k=>{const o=on.includes(k);return`<div class="gyvp-col${o?"":" off"}" data-vpc="${k}"${o?' draggable="true"':""}><span class="gyvp-g">${o?"⋮⋮":""}</span><button type="button" class="gyvp-ck${o?" on":""}" data-vpk="${k}" title="${o?"숨기기":"보이기"}">${o?"✓":""}</button><span>${V.cols[k]}</span></div>`}).join(""))}
 <div class="gyvp-f"><button type="button" data-vpdup="1">보기 복제</button><button type="button" data-vpdel="1" class="${GYVP.del?"del":""}"${n1?" disabled":""}>${GYVP.del?"정말 삭제":"보기 삭제"}</button></div>`;
   gyVPPos()}
 document.addEventListener("click",e=>{const t=e.target&&e.target.closest?e.target:null;if(!t)return;
@@ -2530,6 +2533,7 @@ document.addEventListener("click",e=>{const t=e.target&&e.target.closest?e.targe
   if(!GYVP)return;const p=t.closest(".gyvp");if(!p){if(!t.closest(".gyac")){GYVP=null;gyVPDraw()}return}
   e.stopPropagation();const w=GYVP.w,v=gyVCur(w);if(!v)return;
   if(t.closest("[data-vpx]")){GYVP=null;gyVPDraw();return}
+  const tg=t.closest("[data-vpt]");if(tg){let F={};try{F=JSON.parse(localStorage.getItem("pd-gyvp-fo")||"{}")}catch(_){}const k=tg.dataset.vpt;if(F[k])delete F[k];else F[k]=1;try{localStorage.setItem("pd-gyvp-fo",JSON.stringify(F))}catch(_){}document.querySelectorAll(".gyac.gycp").forEach(x=>x.remove());gyVPDraw();return}
   if(t.closest("[data-vpdel]")){const V=gyViews(w);if(V.length<2)return;if(!GYVP.del){GYVP.del=1;gyVPDraw();return}V.splice(V.indexOf(v),1);GYU[gyVKey(w)]=V[0].id;gyUS();GYVP=null;save();gyDraw();gyVPDraw();return}
   const was=GYVP.del;GYVP.del=0;const gb=t.closest("[data-vpg]"),sb=t.closest("[data-vps]"),fb=t.closest("[data-vpf]"),kb=t.closest("[data-vpk]");
   if(t.closest("[data-vpdup]")){const V=gyViews(w),nv=JSON.parse(JSON.stringify(v));nv.id="v"+uid();nv.name=(v.name+" 복사본").slice(0,20);V.splice(V.indexOf(v)+1,0,nv);GYU[gyVKey(w)]=nv.id;gyUS()}
