@@ -2189,11 +2189,11 @@ async function loadTT(ym,quiet){
     TT.doneIds=new Set(TT.items.filter(i=>i.done).map(i=>i.id));if(S.syncOn){const mine=new Set(S.tasks.map(t=>t.tid).filter(Boolean));TT.items.forEach(i=>{i.mine=mine.has(i.id)})}
     TT.state="ok";TT.at=new Date();if(S.syncOn)setTimeout(()=>syncAll(true),0);
     /* 진단(Dec 30, 임시): 12/29 자기 전 관리 원인 확인용. 해당 할 일·완료 회차 값만 TickTick 완료 회차(6b33abe9) 댓글로 한 번 남김. 확인 후 지움 */
-    try{if(!window.__dg1229&&TT.items.some(i=>i.id==="6b33abe98f089691749cf489")){window.__dg1229=1;setTimeout(async()=>{try{const T6=x=>x?String(x).slice(-6):"";const M=lkMap();const K="b7414b2b914bcd185b3cdf8a|자기 전 관리";
+    try{if(!window.__dg1229&&TT.key>="2026-12"&&TT.key<="2027-01"){window.__dg1229=1;setTimeout(async()=>{try{const T6=x=>x?String(x).slice(-6):"";const M=lkMap();const K="b7414b2b914bcd185b3cdf8a|자기 전 관리";
       const ts=S.tasks.filter(t=>t&&/자기\s*전/.test(String(t.title||""))).map(t=>({i:t.id,ti:t.title,d:t.date,d2:t.d2,st:t.st,en:t.en,r:t.rep?(t.rep.f||t.rep)+(t.rep.nod?"n":""):0,lk:t.lk?[T6(t.lk.pid),t.lk.name,T6(t.lk.id)]:0,tid:T6(t.tid),tp:T6(t.tpid),h:t.hold,dn:t.done?1:0,dh:t.dh,mo:t.missOf,p:t.par,sc:t.sched?1:0,ev:t.ev?1:0,wk:t.wkd,v:visT(t)?1:0,cp:t.calP?1:0,nm:t.nextMade?1:0}));
       const it=TT.items.filter(i=>/자기\s*전/.test(String(i.name||""))).map(i=>[T6(i.id),i.date,i.gd,i.done?1:0,i.gh?1:0,i.mine?1:0,T6(i.pid),i.name]);
       const sl=[...document.querySelectorAll(".wg-c")].filter(c=>/2026-12-2[89]/.test(c.dataset.slot||"")).map(c=>c.dataset.slot.slice(-5)+":"+[...c.querySelectorAll(".blk")].filter(b=>/자기/.test(b.textContent)).map(b=>b.className).join("/"));
-      const out=JSON.stringify({v:"d1",tk:TT.key,cw:typeof curW!=="undefined"?curW:"",vw:view,map:M[K]?M[K].id:null,ts,it,sl,sy:S.syncOn?1:0});
+      const out=JSON.stringify({v:"d2",has:TT.items.some(i=>i.id==="6b33abe98f089691749cf489")?1:0,n:TT.items.length,st:TT.state,tk:TT.key,cw:typeof curW!=="undefined"?curW:"",vw:view,map:M[K]?M[K].id:null,ts,it,sl,sy:S.syncOn?1:0});
       const mcp=await claude.use("mcp");for(let k=0;k<out.length&&k<6000;k+=1000)await mcp.callTool("TickTick","add_comment",{project_id:"b7414b2b914bcd185b3cdf8a",task_id:"6b33abe98f089691749cf489",title:"[플래너 진단 "+(k/1000+1)+"] "+out.slice(k,k+1000)})}catch(e){}},4000)}}catch(e){}}
   catch(e){TT.state="error";TT.err=String(e&&(e.message||e.code)||e)}
   bgRender()}
