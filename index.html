@@ -2708,7 +2708,7 @@ function gyNRenRule(o){const g=GYD(),Kx=v=>String(v||"").replace(/[\s:/]/g,"").t
 /* 격월(Dec 31 세린 님 2번안): 기본 목록 cyc=2면 기준 달(cy0)에서 짝수 달 차이일 때만 줄 생김, 줄엔 작은 '2개월' 알약(어느 달분인지는 마우스) */
 const gyMD=(a,b)=>(Number(String(a).slice(0,4))*12+Number(String(a).slice(5,7)))-(Number(String(b).slice(0,4))*12+Number(String(b).slice(5,7)));
 const gyOff=(b,ym)=>!!(b&&b.cyc===2&&b.cy0&&Math.abs(gyMD(ym,b.cy0))%2===1);
-/* 월 표시(Dec 31 세린 님 "몇 월 건지 확인 쉽게"): 격월은 12~1월, 이월(연체)은 원래 달, 보통은 그 줄 달 */const gyMn=r=>{const m=String(r.mon||"").trim();if(m)return m.replace(/분$/,"");if(r.late&&r.lm)return String(r.lm).replace(/분$/,"");const ym=r.ym||String(r.date||"").slice(0,7);return ym?Number(ym.slice(5,7))+"월":""};const gyIsCyc=r=>r&&(r.cyc===2||String(r.mon||"").includes("~"));
+/* 월 표시(Dec 31 세린 님 "몇 월 건지 확인 쉽게"): 이월(연체)은 원래 달, 그 밖(격월 포함)은 청구된 그 줄 달 */const gyMn=r=>{const m=String(r.mon||"").trim();if(m&&!m.includes("~"))return m.replace(/분$/,"");if(r.late&&r.lm)return String(r.lm).replace(/분$/,"");const ym=r.ym||String(r.date||"").slice(0,7);return ym?Number(ym.slice(5,7))+"월":""};const gyIsCyc=r=>r&&(r.cyc===2||String(r.mon||"").includes("~"));
 const gyCycP=r=>gyIsCyc(r)?`<span class="gy-cycp" title="${esc(r.mon||"두 달에 한 번")}">2개월</span>`:"";
 /* 월분 칸 정리(Dec 31 세린 님): 두 달 묶음(a~b월분) = 격월 표시, 한 달(N월분) = 이월 → 연체 체크하고 월분 글자 지움. 기본 목록도 최근 줄이 격월이면 격월로 */
 function gyNCyc(o){const g=GYD(),prev={},prevB={},del=[];let nl=0,nc=0,nb=0;
