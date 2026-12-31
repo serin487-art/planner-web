@@ -210,7 +210,7 @@
     go();
   }
   function inboxLabel(o) {
-    if (Array.isArray(o.multi)) return o.lab || ('가계부 정리 ' + o.multi.length + '가지');
+    if (o.fixFrom === 'multi') { var m0 = (o.fixB || [])[0] || {}; return m0.lab || ('가계부 정리 ' + ((m0.m || []).length) + '가지'); }
     if (o.fixFrom === 'notion-inc') return '노션 수입 ' + (o.fixB || []).reduce(function (a, x) { return a + (x && x.r ? x.r.length : 1) }, 0) + '개';
     if (o.fixFrom === 'notion-fix' && o.ren) return '고정지출 이름 맞추기 ' + (o.fixB || []).reduce(function (a, x) { return a + (x && x.r ? x.r.length : 1) }, 0) + '개';
     if (o.fixFrom === 'notion-fix') return '노션 고정지출 ' + (o.fixB || []).reduce(function (a, x) { return a + (x && x.r ? x.r.length : 1) }, 0) + '개';
