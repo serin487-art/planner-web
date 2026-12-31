@@ -2686,7 +2686,26 @@ function gyMsg(t){GYX.msg=t;GYX.mt=Date.now();gyDraw()}
 /* 노션 자산관리 자료 넣기(Dec 29): 기존 것은 그대로 두고 없는 것만 더함. 계좌번호는 안 받음 */
 /* 잔고만 바꾸는 자료(Dec 29): 이름(+은행)이 딱 하나 맞는 계좌의 잔고 칸만, 나머지는 그대로 */
 /* 노션 '(12월) 가계계획관리' 수입·고정지출 기록 넣기(Dec 30): 같은 달·같은 이름(뒤 (n)·/ n일 뺀) 줄이 하나씩이면 합치고, 아니면 새 줄. 넣기 전 값은 g.nimpUndo에 */
-function gyNImport(o){const g=GYD(),inc=o.fixFrom==="notion-inc",A=inc?g.inc:g.fix,T=v=>String(v??"").slice(0,600),N=v=>Number(v)||0,Y=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")?v:"";const rows=(Array.isArray(o.fixB)?o.fixB:[]).flatMap(x=>x&&Array.isArray(x.r)?x.r:[x]);
+/* 노션 최근 달 맞추기(Dec 31): o.sync면 그 달들의 플래너 줄(기본 목록·부채에서 만든 것)과 노션 줄을 하나로 합치고 노션 값으로 맞춤. 노션에 없는 미납 자동 줄은 지우고(skip), 마지막 달 기준으로 기본 목록도 노션에 맞춤 */
+function gyNSync(o){const g=GYD(),T=v=>String(v??"").slice(0,600),N=v=>Number(v)||0,Y=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")?v:"",ST=v=>["미납","납부","정산","보류"].includes(v)?v:"미납",base=v=>String(v||"").replace(/\s*\([^()]*\)\s*$/,"").trim();
+  const have=new Set(g.fix.filter(r=>r.nk).map(r=>r.nk));let sk=0;const rows=(Array.isArray(o.fixB)?o.fixB:[]).flatMap(x=>x&&Array.isArray(x.r)?x.r:[x]).filter(e=>{if(!e||!e.k||!Y(e.date))return false;if(have.has(e.k)){sk++;return false}have.add(e.k);return true});
+  const M=[...new Set(rows.map(e=>e.date.slice(0,7)))].sort();M.forEach(m=>gyGen(m));
+  const prev={},add=[],del=[],prevB={},addB=[],nmd=[],keep=[],ren=[];let nm=0;
+  const put=(r,e)=>{prev[r.id]=JSON.parse(JSON.stringify(r));if(gyNN(r.name)!==gyNN(e.name))ren.push(base(r.name)+"→"+base(e.name));Object.assign(r,{date:Y(e.date),gu:T(e.gu),name:T(e.name),who:T(e.who),amt:N(e.amt),st:ST(e.st),note:T(e.note),imp:!!e.imp,late:!!e.late,plan:!!e.plan,memo:T(e.memo),nk:e.k});nm++};
+  const Z=v=>String(v??"").replace(/\s+/g,"").toLowerCase(),bName=r=>{if(!r.b||String(r.b).startsWith("d:"))return"";const b=g.fixB.find(x=>x.id===r.b);return b?Z(b.name):""};
+  M.forEach(m=>{const R=rows.filter(e=>e.date.slice(0,7)===m),E=g.fix.filter(r=>r.ym===m&&!r.nk),used=new Set(),done=new Map();
+    const pass=f=>R.forEach(e=>{if(done.has(e.k))return;const C=E.filter(r=>!used.has(r.id)&&f(r,e));if(C.length!==1)return;const D=R.filter(x=>!done.has(x.k)&&f(C[0],x));if(D.length!==1)return;used.add(C[0].id);done.set(e.k,C[0])});
+    pass((r,e)=>gyNN(r.name)&&gyNN(r.name)===gyNN(e.name));
+    pass((r,e)=>Array.isArray(e.mb)&&e.mb.some(h=>{const n=Z(h);return n&&(Z(r.name)===n||bName(r)===n)}));
+    pass((r,e)=>N(e.amt)>0&&N(r.amt)===N(e.amt)&&(r.gu===e.gu||gyGrp(r.gu||"")===gyGrp(e.gu||"")));
+    R.forEach(e=>{const r=done.get(e.k);if(r){put(r,e);return}const id=uid();add.push(id);g.fix.push({id,ym:m,date:Y(e.date),gu:T(e.gu),name:T(e.name),who:T(e.who),amt:N(e.amt),st:ST(e.st),note:T(e.note),imp:!!e.imp,late:!!e.late,plan:!!e.plan,memo:T(e.memo),nk:e.k})});
+    E.forEach(r=>{if(used.has(r.id))return;if(r.b&&(r.st||"미납")==="미납"&&!r.memo){del.push(JSON.parse(JSON.stringify(r)));g.skip[r.b+"|"+m]=1;g.fix.splice(g.fix.indexOf(r),1)}else keep.push(base(r.name)||"이름 없음")})});
+  const L=M.at(-1);if(L&&o.syncB!==false){g.fix.filter(r=>r.ym===L&&r.nk&&rows.some(e=>e.k===r.nk)).forEach(r=>{const dd=r.date?Number(r.date.slice(8,10)):"";if(r.b&&!String(r.b).startsWith("d:")){const b=g.fixB.find(x=>x.id===r.b);if(!b)return;prevB[b.id]=JSON.parse(JSON.stringify(b));Object.assign(b,{name:base(r.name),gu:r.gu,who:r.who,amt:r.amt,day:dd,imp:!!r.imp})}else if(!r.b&&r.gu!=="대출"){const id=uid();g.fixB.push({id,from:L,day:dd,gu:r.gu,name:base(r.name),who:r.who,amt:r.amt,note:r.note,imp:!!r.imp});r.b=id;addB.push(id)}else if(!r.b)nmd.push(base(r.name))});
+    del.forEach(r=>{const b=r.b&&g.fixB.find(x=>x.id===r.b);if(b&&r.ym===L&&!nmd.includes(base(b.name)))nmd.push("기본 목록 '"+base(b.name)+"'은 노션에 없음")})}
+  (g.nimpUndo??=[]).push({at:Date.now(),w:"fix-sync",add,prev,del,prevB,addB});if(g.nimpUndo.length>8)g.nimpUndo.splice(0,g.nimpUndo.length-8);
+  save();gyDraw();const cut=(A,n=6)=>[...new Set(A)].slice(0,n).join(", ")+(new Set(A).size>n?" 외":"");
+  return gyMsg(`노션 ${M.length?M.map(m=>Number(m.slice(5))+"월").join("·")+" ":""}고정지출 맞췄어요 · 합침 ${nm} · 새로 ${add.length}${del.length?` · 노션에 없는 자동 줄 ${del.length}개 뺌`:""}${Object.keys(prevB).length+addB.length?` · 기본 목록 ${Object.keys(prevB).length}개 고치고 ${addB.length}개 추가`:""}${sk?` · 이미 넣은 ${sk}개 건너뜀`:""}${ren.length?` · 이름 바꿔 합친 것: ${cut(ren)}`:""}${keep.length?` · 그대로 둔 줄: ${cut(keep)}`:""}${nmd.length?` · 확인: ${cut(nmd,4)}`:""}`)}
+function gyNImport(o){if(o&&o.sync&&o.fixFrom==="notion-fix")return gyNSync(o);const g=GYD(),inc=o.fixFrom==="notion-inc",A=inc?g.inc:g.fix,T=v=>String(v??"").slice(0,600),N=v=>Number(v)||0,Y=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")?v:"";const rows=(Array.isArray(o.fixB)?o.fixB:[]).flatMap(x=>x&&Array.isArray(x.r)?x.r:[x]);
   const prev={},add=[];let na=0,nm=0,sk=0;const have=new Set(A.filter(r=>r.nk).map(r=>r.nk));
   const ym=e=>inc?(/^\d{4}-\d{2}$/.test(e.ym||"")?e.ym:""):(Y(e.date).slice(0,7));
   const cnt={};rows.forEach(e=>{const k=ym(e)+"|"+gyNN(e.name);cnt[k]=(cnt[k]||0)+1});
