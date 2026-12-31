@@ -197,16 +197,20 @@
   }
 
   // ---------- 받은 편지함(Dec 29): Claude가 넣은 가계부 자료 → 띠에서 [넣기]로 적용 ----------
-  var IBX = { docs: [], el: null, t: 0 };
+  var IBX = { docs: [], el: null, t: 0, un: null, fs: null };
+  /* Dec 31: 연결이 끊겨도 다시 붙게 — 오류 나면 20초 뒤 다시(5번 뒤엔 5분마다), 창을 볼 때·3분마다 서버에서 한 번 더 확인 */
   function inboxStart(fs, user) {
-    var tries = 0;
+    var tries = 0; IBX.fs = fs;
     function go() {
       var own = fs.collection('owner').doc('me');
       own.get().then(function (d) { if (!d.exists) return own.set({ uid: user.uid }) }).then(function () {
-        fs.collection('inbox').onSnapshot(function (q) { IBX.docs = q.docs; inboxShow() }, function () { retry() });
-      }).catch(function () { retry() });
+        if (IBX.un) { try { IBX.un() } catch (_) { } }
+        IBX.un = fs.collection('inbox').onSnapshot(function (q) { tries = 0; IBX.docs = q.docs; inboxShow() }, function (e) { console.warn('[플래너] 받은 편지함 연결 끊김', e && e.code); IBX.un = null; retry() });
+      }).catch(function (e) { console.warn('[플래너] 받은 편지함 준비 실패', e && e.code); retry() });
     }
-    function retry() { if (++tries < 50) setTimeout(go, 10 * 60 * 1000) }
+    function retry() { if (++tries < 300) setTimeout(go, tries <= 5 ? 20000 : 5 * 60 * 1000) }
+    function poll() { if (document.hidden) return; fs.collection('inbox').get({ source: 'server' }).then(function (q) { IBX.docs = q.docs; inboxShow(); if (!IBX.un) go() }).catch(function () { }) }
+    window.addEventListener('focus', poll); document.addEventListener('visibilitychange', function () { if (!document.hidden) poll() }); setInterval(poll, 3 * 60 * 1000);
     go();
   }
   function inboxLabel(o) {
@@ -232,11 +236,12 @@
         var b = e.target.closest('button'); if (!b) return; var cur = IBX.docs[0]; if (!cur) return inboxShow();
         b.disabled = true;
         if (b.dataset.a === 'go') {
-          var ev = new CustomEvent('pd-inbox', { detail: { data: cur.data(), res: '' } });
+          var lb = ''; try { lb = inboxLabel(cur.data() || {}) } catch (_) { }
+          var ev = new CustomEvent('pd-inbox', { detail: { data: cur.data(), res: '', id: cur.id, lab: lb } });
           window.dispatchEvent(ev);
           var res = ev.detail.res || '넣었어요';
           cur.ref.delete().catch(function () { }).then(function () { inboxShow(res) });
-        } else cur.ref.delete().catch(function () { }).then(function () { inboxShow('버렸어요') });
+        } else { try { var lb2 = ''; try { lb2 = inboxLabel(cur.data() || {}) } catch (_) { } window.dispatchEvent(new CustomEvent('pd-inbox-drop', { detail: { id: cur.id, lab: lb2 } })) } catch (_) { } cur.ref.delete().catch(function () { }).then(function () { inboxShow('버렸어요') }); }
       });
     }
     var box = IBX.el; [].slice.call(box.childNodes).forEach(function (n) { if (n.tagName !== 'STYLE') n.remove() });
@@ -245,8 +250,8 @@
       sp.innerHTML = '<b></b>'; sp.firstChild.textContent = msg; box.appendChild(sp);
       clearTimeout(IBX.t); IBX.t = setTimeout(function () { if (!IBX.docs[0] && IBX.el) { IBX.el.remove(); IBX.el = null } }, 4000); return;
     }
-    var o = d.data() || {};
-    sp.innerHTML = 'Claude가 보낸 자료 · <b></b> <small></small>'; sp.querySelector('b').textContent = inboxLabel(o); sp.querySelector('small').textContent = String(o.from || '').slice(0, 60) + (IBX.docs.length > 1 ? ' · 남은 ' + (IBX.docs.length - 1) + '개' : '');
+    var o = d.data() || {}, lab = '자료'; try { lab = inboxLabel(o) } catch (_) { }
+    sp.innerHTML = 'Claude가 보낸 자료 · <b></b> <small></small>'; sp.querySelector('b').textContent = lab; sp.querySelector('small').textContent = String(o.from || '').slice(0, 60) + (IBX.docs.length > 1 ? ' · 남은 ' + (IBX.docs.length - 1) + '개' : '');
     box.appendChild(sp);
     var g = document.createElement('button'); g.className = 'pr'; g.dataset.a = 'go'; g.textContent = '넣기'; box.appendChild(g);
     var x = document.createElement('button'); x.dataset.a = 'no'; x.textContent = '버리기'; box.appendChild(x);
