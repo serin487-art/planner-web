@@ -212,6 +212,7 @@
   function inboxLabel(o) {
     if (o.fixFrom === 'notion-inc') return '노션 수입 ' + (o.fixB || []).reduce(function (a, x) { return a + (x && x.r ? x.r.length : 1) }, 0) + '개';
     if (o.fixFrom === 'notion-fix') return '노션 고정지출 ' + (o.fixB || []).reduce(function (a, x) { return a + (x && x.r ? x.r.length : 1) }, 0) + '개';
+    if (o.fixFrom === 'debt-upd') return '부채 고치기 ' + (o.debt || []).length + '개';
     if (o.kind === 'planner-gagye-balance' && !(o.acct || []).length && (o.debt || []).length) return '부채 증감내역 · 신속여부 ' + o.debt.length + '개';
     if (o.kind === 'planner-gagye-balance') return '가계부 잔고 ' + ((o.acct || []).length) + '개';
     if (o.kind === 'planner-gagye-import') return '가계부 자료(계좌 ' + ((o.acct || []).length) + ' · 부채 ' + ((o.debt || []).length) + ' · 고정지출 ' + ((o.fixB || []).length) + ')';
