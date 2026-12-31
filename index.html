@@ -2487,9 +2487,9 @@ const gyBCols=v=>{const C=(v.bcols||Object.keys(GYBC)).filter(k=>GYBC[k]);return
 const gyBSrc=()=>{const ym=gyBYM();return GYD().fixB.filter(b=>gyBOn(b,ym)).concat(gyBDebt())};
 const gyBKeys=(v,f)=>{const S=[...new Set(gyBSrc().map(b=>gyBV(b,f)))];return f==="gu"?S.sort(gyOCmp("fix","gu",gyGuCmp)):S.sort((a,b)=>String(a).localeCompare(String(b)))};
 /* 부채에서 매달 생기는 대출도 기본 목록에 같이(Dec 31 세린 님 "그렇게 해 줘"): gyGen과 같은 조건, 읽기 전용, 고치기는 부채 탭 */
-/* 기본 목록 = 위에서 고른 달 기준(Dec 31 세린 님 "해당 달 기준으로"): 시작 달(from) ≤ 그 달 ≤ 끝 달(till), 격월 쉬는 달은 빼고 */
+/* 기본 목록 = 위에서 고른 달 기준(Dec 31 세린 님 "해당 달 기준으로"): 시작 달(from) ≤ 그 달 ≤ 끝 달(till). 격월은 항목 목록이라 쉬는 달에도 그대로 보임(세린 님 "그냥 표시해줘") */
 const gyBYM=()=>GYFYM||GYU.m||CURM;
-const gyBOn=(b,ym)=>(b.from||"")<=ym&&!(b.till&&ym>b.till)&&!gyOff(b,ym);
+const gyBOn=(b,ym)=>(b.from||"")<=ym&&!(b.till&&ym>b.till);
 const gyBDebt=()=>{const g=GYD(),ym=gyBYM();return g.debt.filter(d=>d.st==="상환필요"&&!gyInB(d)&&Number(d.pay)>0&&d.day&&(d.from||"")<=ym&&!(d.due&&d.due.slice(0,7)<ym)).map(d=>({id:"d:"+d.id,_d:d,name:d.name||"",day:d.day,amt:Number(d.pay)||0,gu:"대출",who:d.who||"",note:d.note||""}))};
 function gyBaseTbl(v){const g=GYD(),C=gyBCols(v),P=gySP(v.sort),ex=v.bex||{},n=C.length+1,SRC=gyBSrc();
   const L=(P.length?gyVSortM("fix",SRC,P):SRC).filter(b=>GYBF.every(([f])=>!(ex[f]||[]).includes(gyBV(b,f))));
@@ -2631,7 +2631,7 @@ function gyCW(w,v,C,base){const cw=(base?v.bcw:v.cw)||null,a=` data-cww="${w}"${
 })();
 const gySortBtn=w=>{const v=gyVCur(w),val=v?v.sort||"":"",O=GYSO[w].o,P=gySP(val);const lab=P.length?`${GYVC[w].cols[P[0].k]||P[0].k} ${P[0].d==="desc"?"↓":"↑"}${P.length>1?` 외 ${P.length-1}`:""}`:(O.find(x=>x[0]===val)||O[0])[2];return`<button type="button" class="gy-dsort" data-dsortb="${w}" title="정렬 바꾸기">정렬: ${esc(lab)} ▾</button>`};
 /* 동작 주석(Dec 31 세린 님 "이런 거 주석으로 달아줄 수 있어?"): ⓘ에 커서 올리면 말풍선 */
-function gyInfo(w,v){const T=[];if(w==="fix"&&v.type==="base")T.push("위에서 고른 달 기준으로, 그 달에 나가는 항목만 보여요. 여기 항목이 매달 그 달 표로 복사돼요.\n새로 넣으면 그 달부터 시작이고, '끝'을 누르면 그 달까지만 내고 다음 달부터 빠져요. 지난 기록은 그대로 남아요.\n고치면 이번 달과 이미 만들어진 다음 달의 미납 줄에도 같이 반영돼요. 납부한 줄과 그 달에서 따로 고친 값은 그대로예요.");
+function gyInfo(w,v){const T=[];if(w==="fix"&&v.type==="base")T.push("위에서 고른 달 기준으로, 그 달에 쓰는 항목만 보여요. 격월은 쉬는 달에도 목록엔 그대로 있고, 그 달 표에는 내는 달에만 생겨요. 여기 항목이 매달 그 달 표로 복사돼요.\n새로 넣으면 그 달부터 시작이고, '끝'을 누르면 그 달까지만 내고 다음 달부터 빠져요. 지난 기록은 그대로 남아요.\n고치면 이번 달과 이미 만들어진 다음 달의 미납 줄에도 같이 반영돼요. 납부한 줄과 그 달에서 따로 고친 값은 그대로예요.");
   else if(w==="fix"&&!v.type&&v.src!=="all")T.push("이번 달만 다르면 여기서 고치고, 앞으로 계속이면 기본 목록에서 고쳐요.");
   if(w==="inc"&&!v.type)T.push("'↻ 매달'을 켜 둔 수입만 매달 새로 생겨요.");
   if(w==="debt")T.push("상환여부가 상환필요이고 상환금/이자·상환일이 있으면, 그 달 고정지출에 '대출' 줄로 생겨요.");
