@@ -3072,7 +3072,7 @@ document.addEventListener("change",e=>{const t=e.target;if(!t.closest||!t.closes
   if(["amt","bal","orig","pay","goal","cur","mo"].includes(f)&&!(c==="pay"&&f==="v"))v=gyAmt(v);if(c==="sav"&&f==="n")v=Number(String(v).replace(/[^\d]/g,""))||"";if(c==="debt"&&f==="pay")v=gyAmt(t.value);
   if(f==="day"||f==="pday")v=dayN(v);
   const old=r[f];r[f]=v;
-  if(c==="fix"&&f==="date"&&v)r.ym=r.ym||v.slice(0,7);
+  /* 날짜 바꾸면 소속 달도 따라감(Jan 2 세린 님 "날짜가 이렇게 되면 소속 월이 변경되어야"): 예전엔 소속 달이 비었을 때만 채웠음 */if((c==="fix"||c==="inc")&&f==="date"&&/^\d{4}-\d{2}/.test(String(v||"")))r.ym=String(v).slice(0,7);
   if(c==="fix"&&f==="st"&&old!==v)gyPayLink(r,old||"미납",v);
   if(c==="inc"&&f==="ym"&&r.b){/* 다른 달로 옮기면 자동 생성 표시만 남김 */}
   if(c==="debt"&&f==="bal"&&!Number(r.orig))r.orig=v;
