@@ -188,9 +188,10 @@
       if (c.emu) { firebase.auth().useEmulator('http://127.0.0.1:9099'); fs.useEmulator('127.0.0.1', 8085) } // 자동 시험 때만
       try { await fs.enablePersistence({ synchronizeTabs: true }) } catch (_) { }
       var user = await new Promise(function (r) { var off = firebase.auth().onAuthStateChanged(function (u) { off(); r(u) }) });
+      if (!user && /^#memowin=/.test(location.hash || "")) return null; // 메모 창은 로그인 창을 따로 띄우지 않음(플래너 창에서 로그인)
       if (!user) user = await loginBox();
       if (!user) return null;
-      try { inboxStart(fs, user) } catch (_) { }
+      if (!/^#memowin=/.test(location.hash || "")) { try { inboxStart(fs, user) } catch (_) { } } // 메모 창(0.2.10)에선 받은 편지함 띠 안 띄움
       return fs.collection('users').doc(user.uid);
     })().catch(function (e) { console.error('[플래너] Firebase 연결 실패', e); return null });
     return rootP;
