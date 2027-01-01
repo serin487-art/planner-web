@@ -1077,8 +1077,7 @@ nav.gymode .seg{visibility:hidden}
 #main .hk textarea.hk-txa{resize:none;field-sizing:content;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.4;min-height:0;display:block;vertical-align:middle}
 .hk-t td:has(>textarea){padding-top:4px;padding-bottom:4px}
 #main .hk input.emp:not(:focus):not(:hover){color:transparent}#main .hk input.emp:not(:focus)::-webkit-calendar-picker-indicator{opacity:.25}#main .hk tr:hover input.emp::-webkit-calendar-picker-indicator{opacity:.7}
-/* 윗 단추가 셋이 되어 좁은 창에서 Schedule~Pomo 줄이 눌리지 않게 윗 단추만 조금 좁힘 */
-@media(max-width:1000px){.topt{margin-left:2px}.topt button{padding:4px 8px}}@media(max-width:900px){.topt button{padding:4px 7px;font-size:12.5px}}
+.ycat .yhak{align-self:flex-start;font-size:12px;color:var(--t3);padding:2px 8px;margin-left:-8px;border-radius:99px;border:0;background:transparent;cursor:pointer;white-space:nowrap}.ycat .yhak:hover{color:var(--t1);background:var(--s2)}
 .gy{--p1:var(--s1);--p2:var(--s2);--ln:var(--b);--tx:var(--t1);--ac:#668AD5;--hv:light-dark(#fafaf9,#1a1a1a);color:var(--t1);line-height:1.5}
 .gy .nhead{margin:4px 0 20px}.gy .nact{display:flex;align-items:center;gap:6px;position:relative}.gy .nact .nbtn{display:inline-block}.gy .nact a.nbtn,.nx .nact a.nbtn:not(.pr){display:inline-flex!important;align-items:center!important;justify-content:center;box-sizing:border-box;text-decoration:none!important;letter-spacing:normal!important;line-height:normal;font-size:13px;font-weight:500;color:var(--t1);vertical-align:middle;white-space:nowrap}
 .gy-qi{margin:0 0 4px}
@@ -1234,7 +1233,7 @@ body.wgdrag,body.wgdrag *{cursor:grabbing!important;user-select:none}
 <body>
 <div class="app">
 <nav id="nav">
-<h1><i></i>Planner<span class="topt"><button type="button" data-top="p">플래너</button><button type="button" data-top="g">가계부</button><button type="button" data-top="h">학사</button></span></h1>
+<h1><i></i>Planner<span class="topt"><button type="button" data-top="p">플래너</button><button type="button" data-top="g">가계부</button></span></h1>
 <div class="seg"><button class="nv" data-v="cal">Schedule</button>
 <button class="nv" data-v="week">Weekly</button>
 <button class="nv" data-v="month">Monthly</button>
@@ -1585,7 +1584,7 @@ const wkOf=(ym,w)=>{const f=ym+"-01";return w<f?f:w};
 const wkCells=(g,ym)=>`<div class="wk" style="--c:${COL[g.cat]}">${weeksOf(ym).map(w=>`<span class="${weekFilled(g,w)?"on":""} ${w===ymd(monOf(today))?"now":""}" data-wk="${w}" data-g="${g.id}" title="${isoWk(pd(w))}주차">${isoWk(pd(w))}</span>`).join("")}</div>`;
 const catOpts=sel=>CATS.map(([c])=>`<option ${c===sel?"selected":""}>${c}</option>`).join("");
 function renderNav(){
-  document.querySelectorAll(".nv").forEach(b=>b.classList.toggle("on",b.dataset.v===view||(view==="split"&&b.dataset.v===SPF)));document.querySelectorAll("[data-top]").forEach(b=>b.classList.toggle("on",b.dataset.top===(view==="gagye"?"g":view==="hak"?"h":"p")));document.getElementById("nav").classList.toggle("gymode",view==="gagye"||view==="hak");
+  document.querySelectorAll(".nv").forEach(b=>b.classList.toggle("on",b.dataset.v===view||(view==="hak"&&b.dataset.v==="year")||(view==="split"&&b.dataset.v===SPF)));document.querySelectorAll("[data-top]").forEach(b=>b.classList.toggle("on",(b.dataset.top==="g")===(view==="gagye")));document.getElementById("nav").classList.toggle("gymode",view==="gagye");
   document.getElementById("cats").innerHTML=CATS.map(([c,col])=>`<div><span class="dot" style="background:${col}"></span>${c}</div>`).join("");
 }
 function vWeek(){
@@ -1816,7 +1815,7 @@ function yTable(y){const mo=g=>g.month==="상시"?99:g.month==="미정"?100:Numb
   const row=(s,L)=>{const pc=L.length?Math.round(L.filter(g=>g.status==="완료").length/L.length*100):0;
     return`<div class="ytr" ${s.id?`data-sid="${s.id}"`:""}>${s.id?(yRen===s.id?`<input class="gti yti" value="${esc(s.title)}" data-yt="${s.id}" placeholder="섹션">`:`<span class="ysec" data-yren="${s.id}" draggable="true" data-sdrag="${s.id}">${esc(s.title)||'<span class="em">이름 없음</span>'}</span>`):`<span class="ysec em">연결 안 됨</span>`}<span class="ychips">${L.sort((a,b)=>a.yo!=null&&b.yo!=null?a.yo-b.yo:mo(a)-mo(b)).map(g=>gRen===g.id?`<span class="ychip yren ${yPop===g.id?"yon":""}"><input class="gti" value="${esc(g.title)}" data-gt="${g.id}"></span>${yPop===g.id?`<div class="mv nv2 yexp"><div class="body">${card(g,g.month.length===7?gm(g):curM)}</div></div>`:""}`:`<button class="ychip ${g.status==="완료"?"dn":""}" draggable="true" data-gdrag="${g.id}" data-ygo="${g.id}" data-on="${yPop===g.id?1:""}" data-st="${esc(g.status||"대기")}" title="${esc(g.status||"대기")}"><i></i><span class="yct">${ml(g)}${esc(g.title)}${gdl(g)}${g.nurl?`<span class="nind" role="link" title="노션 연결됨" data-u="${esc(g.nurl)}" onclick="event.stopPropagation();window.open(this.dataset.u,'_blank','noopener')"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M3 1.5h4l2.5 2.5v6.5h-6.5z M7 1.5V4h2.5 M4.8 6.5h3 M4.8 8.3h3" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg></span>`:""}</span>${g.status?`<span class="stp" data-st="${esc(g.status)}">${esc(g.status)}</span>`:""}</button>${yPop===g.id?`<div class="mv nv2 yexp"><div class="body">${card(g,g.month.length===7?gm(g):curM)}</div></div>`:""}`).join("")||(s.id?"":'<span class="em">–</span>')}${s.id?`<button class="ychip yplus" data-ygadd="${s.id}" aria-label="월간 목표 추가">+</button>`:""}</span><span class="gpg">${L.length?`<i><b style="width:${pc}%"></b></i>${pc}%`:""}</span>${s.id?`<button class="gmore" data-ymore="${s.id}" aria-label="더 보기">⋯</button>`:"<span></span>"}</div>`};
   return`<div class="ytab"><div class="yth"><span>Category</span><span>Section</span><span>Monthly Task</span><span>Progress</span><span></span></div>${CATS.map(([c])=>{const SS=S.secs.filter(x=>x.cat===c);const none=G.filter(g=>g.cat===c&&!S.secs.some(x=>x.id===g.sec));
-    return`<div class="ygrp" data-cgrp="${esc(c)}" style="--c:${COL[c]};--cc:${CCM(c)}"><span class="cgrip" draggable="true" data-cdrag="${esc(c)}" title="끌어서 순서 바꾸기"><svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor"><circle cx="3" cy="3" r="1.2"/><circle cx="7" cy="3" r="1.2"/><circle cx="3" cy="7" r="1.2"/><circle cx="7" cy="7" r="1.2"/><circle cx="3" cy="11" r="1.2"/><circle cx="7" cy="11" r="1.2"/></svg></span><div class="ycat" data-ytog="${esc(c)}" title="빈 곳을 누르면 접기/펼치기"><span class="gcat" draggable="true" data-cdrag="${esc(c)}"><i></i>${esc(c)}</span><input value="${esc(annOf(y)[c]||"")}" data-ann="${c}" data-ay="${y}" placeholder="한 해 목표" aria-label="한 해 목표"></div>${(S.ycol||[]).includes(c)?`<div class="yrows ycold" data-ytog="${esc(c)}">${(L=>`${L.length}개 · 완료 ${L.filter(g=>g.status==="완료").length}`)(G.filter(g=>g.cat===c))}</div>`:`<div class="yrows">${SS.map(x=>row(x,G.filter(g=>g.sec===x.id))).join("")}${none.length?row({cat:c},none):""}<button class="yadd" data-yadd="${c}">+</button></div>`}</div>`}).join("")}</div>`}
+    return`<div class="ygrp" data-cgrp="${esc(c)}" style="--c:${COL[c]};--cc:${CCM(c)}"><span class="cgrip" draggable="true" data-cdrag="${esc(c)}" title="끌어서 순서 바꾸기"><svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor"><circle cx="3" cy="3" r="1.2"/><circle cx="7" cy="3" r="1.2"/><circle cx="3" cy="7" r="1.2"/><circle cx="7" cy="7" r="1.2"/><circle cx="3" cy="11" r="1.2"/><circle cx="7" cy="11" r="1.2"/></svg></span><div class="ycat" data-ytog="${esc(c)}" title="빈 곳을 누르면 접기/펼치기"><span class="gcat" draggable="true" data-cdrag="${esc(c)}"><i></i>${esc(c)}</span><input value="${esc(annOf(y)[c]||"")}" data-ann="${c}" data-ay="${y}" placeholder="한 해 목표" aria-label="한 해 목표">${c==="학사취득"?`<button class="yhak" data-hakopen="1">학사 관리 ›</button>`:""}</div>${(S.ycol||[]).includes(c)?`<div class="yrows ycold" data-ytog="${esc(c)}">${(L=>`${L.length}개 · 완료 ${L.filter(g=>g.status==="완료").length}`)(G.filter(g=>g.cat===c))}</div>`:`<div class="yrows">${SS.map(x=>row(x,G.filter(g=>g.sec===x.id))).join("")}${none.length?row({cat:c},none):""}<button class="yadd" data-yadd="${c}">+</button></div>`}</div>`}).join("")}</div>`}
 function vYear(){
   const y=curM.slice(0,4);
   
@@ -3151,9 +3150,9 @@ document.addEventListener("dragover",e=>{const d=e.target.closest&&e.target.clos
 document.addEventListener("dragleave",e=>{const d=e.target.closest&&e.target.closest("#main .gy [data-ydrop]");if(d)d.classList.remove("ov")});
 document.addEventListener("drop",e=>{const d=e.target.closest&&e.target.closest("#main .gy [data-ydrop]");if(!d)return;e.preventDefault();d.classList.remove("ov");const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)gyFile(f)});
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-top]");if(b){e.preventDefault();topTab(b.dataset.top)}});
-function topTab(w){if(w==="g"||w==="h"){if(view!=="gagye"&&view!=="hak")GPV=view;view=w==="g"?"gagye":"hak"}else view=GPV&&GPV!=="gagye"&&GPV!=="hak"?GPV:"week";location.hash=view;render();window.scrollTo({top:0})}
+function topTab(w){if(w==="g"){if(view!=="gagye")GPV=view;view="gagye"}else view=GPV&&GPV!=="gagye"?GPV:"week";location.hash=view;render();window.scrollTo({top:0})}
 /* ===== 가계부 탭 끝 ===== */
-/* ===== 학사 탭 (Jan 2 2027, 세린 님 "학사만 먼저") — 노션 학사관리(졸업 요건·과목 리스트·과제 리스트)를 플래너로. 데이터 S.hak = {req, c:[과목], a:[과제], imp} ===== */
+/* ===== 학사 화면 (Jan 2 2027, Yearly 학사취득에서 엶, 세린 님 "학사만 먼저") — 노션 학사관리(졸업 요건·과목 리스트·과제 리스트)를 플래너로. 데이터 S.hak = {req, c:[과목], a:[과제], imp} ===== */
 var HKU={sec:"sum",cf:"all",af:"left"},HKX={msg:"",mt:0,menu:false,newId:""};
 const HK_ST=["수강 중","재수강 중","수강필요","재수강필요","재수강희망","수강완료","재수강완료","인정","이전 기록"];
 const HK_DONE=["수강완료","재수강완료","인정"],HK_TODO=["수강필요","재수강필요","재수강희망"],HK_PROG=["수강 중","재수강 중"];
@@ -3206,7 +3205,7 @@ function hkTry(f,lab){try{return f()}catch(e){console.error("hak",lab,e);return`
 function vHak(){const h=HKD(),k=hkCalc(),need=Math.max(0,(hkNum(h.req.tot)||0)-k.tot);const msg=HKX.msg&&Date.now()-HKX.mt<8000?HKX.msg:"";
   const SEC=[["sum","요약"],["crs","과목"],["asg","과제"]];const body={sum:hkSum,crs:hkCrs,asg:hkAsg}[HKU.sec]||hkSum;
   const empty=!h.c.length&&!h.a.length;
-  return`<div class="hk nv2 nx nx-hak"><div class="nhead"><div class="nttl"><h1>학사</h1><span>${empty?"":need?`졸업까지 ${need}학점`:"졸업학점 충족"}</span></div><div class="nact"><button class="nib" data-hka="menu" title="새로 만들기">+</button>${HKX.menu?`<div class="hk-menu"><button data-hka="new:c">과목</button><button data-hka="new:a">과제</button></div>`:""}</div></div>
+  return`<div class="hk nv2 nx nx-hak"><div class="nhead"><div class="nttl"><h1>학사</h1><span>${empty?"":need?`졸업까지 ${need}학점`:"졸업학점 충족"}</span></div><div class="nact"><button class="nbtn" data-hka="back" title="Yearly로 돌아가기">‹ Yearly</button><button class="nib" data-hka="menu" title="새로 만들기">+</button>${HKX.menu?`<div class="hk-menu"><button data-hka="new:c">과목</button><button data-hka="new:a">과제</button></div>`:""}</div></div>
   <div class="hk-msg">${esc(msg)}</div>
   ${empty?`<div class="hk-card hk-first"><b>아직 학사 자료가 없어요</b><span class="t3">노션 학사관리의 과목·과제를 띠로 보내 뒀다면, 위 ↻를 누른 뒤 화면 위쪽 띠에서 [넣기]를 눌러 주세요. 직접 적으려면 + 를 눌러요.</span></div>`:""}
   <div class="hk-sub"><div class="rseg">${SEC.map(([k,t])=>`<button class="${HKU.sec===k?"on":""}" data-hka="sec:${k}">${t}</button>`).join("")}</div></div>
@@ -3222,12 +3221,14 @@ document.addEventListener("change",e=>{const i=e.target;if(!i||!i.closest||!i.cl
 document.addEventListener("keydown",e=>{const i=e.target;if(!i||!i.closest||!i.closest("#main .hk")||!/^(INPUT|TEXTAREA)$/.test(i.tagName))return;if(e.isComposing||e.keyCode===229)return;if(e.key==="Enter"){e.preventDefault();i.blur()}else if(e.key==="Escape"){e.preventDefault();i.value=i.defaultValue;i.blur()}});
 document.addEventListener("click",e=>{const root=e.target.closest&&e.target.closest("#main .hk");if(!root){if(HKX.menu&&view==="hak"){HKX.menu=false;hkDraw()}return}const b=e.target.closest("[data-hka]");if(!b){if(HKX.menu&&!e.target.closest(".hk-menu")){HKX.menu=false;hkDraw()}return}
   const[a,x,y]=b.dataset.hka.split(":"),h=HKD();HKX.newId="";
-  if(a==="menu"){HKX.menu=!HKX.menu;return hkDraw()}HKX.menu=false;
+  if(a==="back"){view="year";location.hash="year";render();return scrollTo({top:0})}if(a==="menu"){HKX.menu=!HKX.menu;return hkDraw()}HKX.menu=false;
   if(a==="sec"){HKU.sec=x;hkDraw();return scrollTo({top:0})}
   if(a==="cf"){HKU.cf=x;return hkDraw()}if(a==="af"){HKU.af=x;return hkDraw()}
   if(a==="new"){if(x==="c"){const sems=h.c.map(c=>hkSemK(c.sem)).filter(s=>/^\d{2}-\d$/.test(s)).sort();const c={id:uid(),sem:sems[sems.length-1]||"",name:"",kind:"전공",cr:3,gr:"",sc:"",st:"수강 중",prof:"",memo:""};h.c.push(c);HKX.newId=c.id;HKU.sec="crs";HKU.cf="all";save();hkDraw();const n=document.querySelector(`#main .hk [data-hk="c:${c.id}:name"]`);if(n)n.focus();return}
     if(x==="a"){const t={id:uid(),cid:"",name:"",d:TODAY,t:"",st:"대기"};h.a.push(t);HKX.newId=t.id;HKU.sec="asg";save();hkDraw();const n=document.querySelector(`#main .hk [data-hk="a:${t.id}:name"]`);if(n)n.focus();return}}
   if(a==="del"){const L=x==="c"?h.c:h.a,i=L.findIndex(r=>r.id===y);if(i<0)return;const r=L[i];if(x==="c"&&r.name&&!confirm(`'${r.name}' 과목을 지울까요?`))return;L.splice(i,1);if(x==="c")h.a.forEach(t=>{if(t.cid===y)t.cid=""});save();return hkMsg(x==="c"?"과목을 지웠어요":"과제를 지웠어요")}});
+/* Yearly의 학사취득 칸에서 열기(Jan 2 세린 님: 학사는 일회성이라 윗 단추 말고 여기) */
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-hakopen]");if(!b)return;e.preventDefault();e.stopPropagation();view="hak";location.hash="hak";render();scrollTo({top:0})},true);
 /* 노션 학사 자료 넣기(받은 편지함 fixFrom "hak-imp"): 같은 학기·과목명은 건너뜀, 과제는 같은 이름·날짜면 건너뜀 */
 function hakImport(o){const h=HKD(),X=o&&o.hak||{},T=v=>String(v??"").slice(0,300).trim(),K=(s,n)=>T(s)+"|"+T(n).replace(/\s+/g,"");let nc=0,na=0,sk=0;
   if(X.req&&!h.imp){["tot","maj"].forEach(k=>{if(hkNum(X.req[k])!=null)h.req[k]=hkNum(X.req[k])});["ver","note","reg"].forEach(k=>{if(X.req[k])h.req[k]=T(X.req[k])})}
