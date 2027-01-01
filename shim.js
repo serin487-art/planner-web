@@ -231,7 +231,7 @@
     if (!IBX.el) {
       IBX.el = document.createElement('div'); IBX.el.id = 'pd-inbox';
       var st = document.createElement('style');
-      st.textContent = '#pd-inbox{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:3000;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:10px;background:var(--card,#252525);border:1px solid var(--line,#333);box-shadow:0 10px 30px #0007;font-size:13px;color:var(--t2,#a4a4a4);white-space:nowrap}#pd-inbox b{color:var(--t1,#e6e6e6);font-weight:500}#pd-inbox button{border:1px solid var(--line,#333);background:none;color:var(--t1,#e6e6e6);border-radius:7px;padding:4px 11px;font:inherit;font-size:12px;cursor:pointer}#pd-inbox button.pr{background:var(--soft,#2e2e2e)}#pd-inbox button:hover{background:var(--soft,#2e2e2e)}#pd-inbox small{color:var(--t3,#6d6d6d);font-size:11px}';
+      st.textContent = '#pd-inbox{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:3000;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:10px;background:var(--card,#252525);border:1px solid var(--line,#333);box-shadow:0 10px 30px #0007;font-size:13px;color:var(--t2,#a4a4a4);white-space:nowrap}#pd-inbox b{color:var(--t1,#e6e6e6);font-weight:500}#pd-inbox button{border:1px solid var(--line,#333);background:none;color:var(--t1,#e6e6e6);border-radius:7px;padding:4px 11px;font:inherit;font-size:12px;cursor:pointer}#pd-inbox button.pr{background:var(--soft,#2e2e2e)}#pd-inbox button:hover{background:var(--soft,#2e2e2e)}#pd-inbox small{color:var(--t3,#6d6d6d);font-size:11px}#pd-ibxpv{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);width:min(560px,92vw);max-height:min(56vh,460px);overflow:auto;padding:10px 14px 12px;border-radius:10px;background:var(--card,#252525);border:1px solid var(--line,#333);box-shadow:0 10px 30px #0007;white-space:normal;font-size:12.5px;line-height:1.55}#pd-ibxpv b{display:block;margin:8px 0 3px;font-size:12.5px}#pd-ibxpv b:first-child{margin-top:0}#pd-ibxpv ul{margin:0;padding:0 0 0 16px;color:var(--t2,#a4a4a4)}#pd-ibxpv li{overflow-wrap:anywhere}';
       IBX.el.appendChild(st); document.body.appendChild(IBX.el);
       IBX.el.addEventListener('click', function (e) {
         var b = e.target.closest('button'); if (!b) return; var cur = IBX.docs[0]; if (!cur) return inboxShow();
@@ -254,6 +254,14 @@
     var o = d.data() || {}, lab = '자료'; try { lab = inboxLabel(o) } catch (_) { }
     sp.innerHTML = 'Claude가 보낸 자료 · <b></b> <small></small>'; sp.querySelector('b').textContent = lab; sp.querySelector('small').textContent = String(o.from || '').slice(0, 60) + (IBX.docs.length > 1 ? ' · 남은 ' + (IBX.docs.length - 1) + '개' : '');
     box.appendChild(sp);
+    /* 미리보기(Jan 2): 화면이 주는 목록(옮길 줄 등)을 띠 아래에 보여 줌 */
+    var pv = null; try { pv = window.pdInboxPreview && window.pdInboxPreview(o) } catch (_) { pv = null }
+    var old = document.getElementById('pd-ibxpv'); if (old) old.remove();
+    if (pv && pv.length) {
+      var P = document.createElement('div'); P.id = 'pd-ibxpv';
+      pv.forEach(function (sec) { var h = document.createElement('b'); h.textContent = sec.h; P.appendChild(h); var u = document.createElement('ul'); (sec.l || []).forEach(function (t) { var li = document.createElement('li'); li.textContent = t; li.title = t; u.appendChild(li) }); if (!(sec.l || []).length) { var li0 = document.createElement('li'); li0.textContent = '없음'; u.appendChild(li0) } P.appendChild(u) });
+      box.appendChild(P);
+    }
     var g = document.createElement('button'); g.className = 'pr'; g.dataset.a = 'go'; g.textContent = '넣기'; box.appendChild(g);
     var x = document.createElement('button'); x.dataset.a = 'no'; x.textContent = '버리기'; box.appendChild(x);
   }
